@@ -1,19 +1,20 @@
 # DATABASE
 
-## Tổng quan
-- **30 bảng** (29 schema gốc + `Sys_RefreshTokens`)
+## Tổng quan (Verified 2026-11-23)
+- **31 bảng** (thực tế từ `sys.tables`)
 - Partition by year + Columnstore index trên `Fact_Village_PeriodicMetrics`
 - 34 tỉnh + 3.321 xã/phường/đặc khu
 - 7 bảng danh mục đã seed
 - 5 roles + 14 permissions + 27 role-permissions
 - 4 làng nghề demo: `01001`, `01002`, `06001`, `09001`
+- **Import_TemplateConfig:** 65 dòng cấu hình (tương ứng 3 template: V1_FULL 47 cột, V1_MINIMAL 11 cột, MONTHLY 7 cột).
 
 ## Admin user
 | Field | Value |
 |---|---|
 | Username | `admin` |
-| Password hiện tại | **`***REDACTED_ADMIN_PWD***`** |
 | DataScope | 1 (TW) |
+| IsActive | 1 (Đã verify) |
 | Role | `ADMIN_TW` |
 | Permissions | 14 (đầy đủ) |
 

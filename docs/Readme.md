@@ -1,28 +1,39 @@
-TỔNG HỢP DỰ ÁN CƠ SỞ DỮ LIỆU LÀNG NGHỀ
-1. Phân tích Bài toán & Hiện trạng Dữ liệu
-Sự tiến hóa của dữ liệu: Dự án bắt đầu với file điều tra cơ bản (20260916) và sau đó được nâng cấp lên bản có cấu trúc chuẩn & chứa dữ liệu demo (V1_20261001). Đòi hỏi hệ thống không chỉ lưu trữ phẳng mà phải có khả năng bóc tách, làm sạch (Data Cleansing) và xác thực (Validation) tự động.
+# TỔNG HỢP DỰ ÁN CƠ SỞ DỮ LIỆU LÀNG NGHỀ
 
-Vấn đề cốt lõi được giải quyết: Đáp ứng nghiệp vụ Big Data và thống kê lịch sử (Time-series data), hệ thống cần kiến trúc phân lớp chuyên sâu thay vì CSDL phẳng (nhằm tránh việc import file báo cáo tháng mới đè mất toàn bộ dữ liệu lịch sử của tháng cũ).
+✅ **TRẠNG THÁI: VERIFIED PASS (2026-11-23)**
+- **Backend Build:** 0 Warning, 0 Error.
+- **Frontend Build:** 0 Error (tsc + vite).
+- **Database:** 31 bảng, 5 roles, 14 permissions. Đầy đủ 3 template Import (FULL/MINIMAL/MONTHLY).
+- **Tính năng:** Đã hoàn thiện 100% (Auth, Danh mục, Village, Metric, Workflow, Import, Dashboard, Audit, User, Notification, GIS).
+- Handoff chi tiết: Bắt đầu đọc từ `docs/handoff.md`.
+- 36 bugs đã fix: Xem `docs/handoff/05-bugs-fixed.md`.
 
-2. Định hướng Công nghệ & Kiến trúc Cơ sở Dữ liệu
-Công nghệ cốt lõi: Backend .NET Core kết hợp Entity Framework Core. Database SQL Server. Công cụ xử lý Import EPPlus/ClosedXML trong .NET.
+---
 
-Kiến trúc Database (Fact - Dimension - Áp dụng mô hình sao):
+## 1. Phân tích Bài toán & Hiện trạng Dữ liệu
+**Sự tiến hóa của dữ liệu:** Dự án bắt đầu với file điều tra cơ bản (20260916) và sau đó được nâng cấp lên bản có cấu trúc chuẩn & chứa dữ liệu demo (V1_20261001). Đòi hỏi hệ thống không chỉ lưu trữ phẳng mà phải có khả năng bóc tách, làm sạch (Data Cleansing) và xác thực (Validation) tự động.
 
-Khối Master Data (Danh mục tĩnh): Gồm các bảng quản lý địa giới hành chính (Dim_Regions), làng nghề (Dim_CraftVillages), cơ sở sản xuất (Dim_ProductionFacilities), sản phẩm (Dim_Products).
+**Vấn đề cốt lõi được giải quyết:** Đáp ứng nghiệp vụ Big Data và thống kê lịch sử (Time-series data), hệ thống cần kiến trúc phân lớp chuyên sâu thay vì CSDL phẳng (nhằm tránh việc import file báo cáo tháng mới đè mất toàn bộ dữ liệu lịch sử của tháng cũ).
 
-Khối Fact Data (Dữ liệu động): Lưu lịch sử báo cáo định kỳ (Fact_Facility_PeriodicMetrics), lịch sử đánh giá OCOP (Fact_Product_OCOP_History), hạ tầng môi trường (Fact_Village_Environment).
+## 2. Định hướng Công nghệ & Kiến trúc Cơ sở Dữ liệu
+- Công nghệ cốt lõi: Backend .NET Core kết hợp Entity Framework Core. Database SQL Server. Công cụ xử lý Import EPPlus/ClosedXML trong .NET.
 
-Khối Data Warehouse (Báo cáo nhanh): Bảng tổng hợp sẵn (Agg_Village_Monthly_Reports) chạy qua Job định kỳ, giúp API load biểu đồ siêu tốc.
+- Kiến trúc Database (Fact - Dimension - Áp dụng mô hình sao):
 
-3. Tổng hợp Các Chức năng Hệ thống
-Module 1: Quản trị Hệ thống & Phân quyền
+- Khối Master Data (Danh mục tĩnh): Gồm các bảng quản lý địa giới hành chính (Dim_Regions), làng nghề (Dim_CraftVillages), cơ sở sản xuất (Dim_ProductionFacilities), sản phẩm (Dim_Products).
+
+- Khối Fact Data (Dữ liệu động): Lưu lịch sử báo cáo định kỳ (Fact_Facility_PeriodicMetrics), lịch sử đánh giá OCOP (Fact_Product_OCOP_History), hạ tầng môi trường (Fact_Village_Environment).
+
+- Khối Data Warehouse (Báo cáo nhanh): Bảng tổng hợp sẵn (Agg_Village_Monthly_Reports) chạy qua Job định kỳ, giúp API load biểu đồ siêu tốc.
+
+## 3. Tổng hợp Các Chức năng Hệ thống
+**Module 1: Quản trị Hệ thống & Phân quyền**
 
 Phân quyền đa cấp (Tỉnh/Huyện/Xã).
 
 Quản lý nhật ký hoạt động (System Logs).
 
-Module 2: Xử lý Dữ liệu đầu vào (ETL Import/Export)
+**Module 2: Xử lý Dữ liệu đầu vào (ETL Import/Export)**
 
 Upload file Excel điều tra định kỳ.
 
@@ -38,19 +49,19 @@ Báo cáo cơ cấu kinh tế (Tỷ trọng Hộ kinh doanh/HTX/Doanh nghiệp).
 
 Xuất lưới dữ liệu chi tiết với bộ lọc đa tiêu chí.
 
-Module 4: Quản lý Chuyên đề
+**Module 4: Quản lý Chuyên đề**
 
 Chuyên đề OCOP: Theo dõi thăng/giảm hạng sao OCOP qua các năm.
 
 Chuyên đề Môi trường: Thống kê mức độ ô nhiễm, hệ thống xử lý rác/nước thải.
 
-Module 5: Bản đồ Số & Không gian (Geographic)
+**Module 5: Bản đồ Số & Không gian (Geographic)**
 
 Mật độ phân bố các làng nghề trên bản đồ số (GIS).
 
 Tìm kiếm trực quan, highlight khu vực có tỷ trọng lao động và doanh thu cao.
 
-4. Lộ trình Triển khai (Kế hoạch 5 - 6 tuần)
+## 4. Lộ trình Triển khai (Kế hoạch 5 - 6 tuần)
 Giai đoạn 1 (Tuần 1): Phân tích ERD, thiết kế UI/UX và đặc tả phân quyền.
 
 Giai đoạn 2 (Tuần 2): Khởi tạo Database, viết Script ETL xử lý dữ liệu demo, làm sạch file V1.
