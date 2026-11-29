@@ -1,10 +1,16 @@
 import React, { useState } from 'react'
-import { Card, Button, Select, Input, Space, Typography, Row, Col, Modal, Form, message } from 'antd'
-import { SendOutlined, ReloadOutlined } from '@ant-design/icons'
+import { Card, Button, Select, Input, Space, Typography, Row, Col, Modal, Form, message, Upload } from 'antd'
+import { SendOutlined, ReloadOutlined, InboxOutlined, PaperClipOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { SubmissionDto, SubmissionFilterDto, SubmitWorkflowDto } from '../../types/workflow'
+import type {
+  SubmissionDto,
+  SubmissionFilterDto,
+  SubmitWorkflowDto,
+  SubmissionAttachmentInputDto,
+} from '../../types/workflow'
 import { getSubmissions, submitWorkflow } from '../../api/workflow'
+import { uploadDocument } from '../../api/uploads'
 import { getVillages } from '../../api/villages'
 import { useList } from '../../hooks/useCRUD'
 import { DataTable } from '../../components/common/DataTable'
@@ -24,6 +30,9 @@ export const SubmissionList: React.FC = () => {
   const [filter, setFilter] = useState<SubmissionFilterDto>({ page: 1, pageSize: 10 })
   const [submitOpen, setSubmitOpen] = useState(false)
   const [submitForm] = Form.useForm<SubmitWorkflowDto>()
+  // Danh sách tài liệu đính kèm đã upload thành công (URL + metadata)
+  const [attachments, setAttachments] = useState<SubmissionAttachmentInputDto[]>([])
+  const [uploading, setUploading] = useState(false)
 
   const { data: villagesData } = useQuery({
     queryKey: ['villages', 'all-select'],
@@ -45,6 +54,7 @@ export const SubmissionList: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['submissions'] })
       setSubmitOpen(false)
       submitForm.resetFields()
+      setAttachments([])
     },
     onError: (err) => message.error(getApiErrorMessage(err)),
   })
@@ -124,7 +134,12 @@ export const SubmissionList: React.FC = () => {
           form={submitForm}
           layout="vertical"
           onFinish={(v) =>
-            submitMutation.mutate({ craftVillageId: v.craftVillageId, reportPeriod: v.reportPeriod, notes: v.notes ?? null })
+            submitMutation.mutate({
+              craftVillageId: v.craftVillageId,
+              reportPeriod: v.reportPeriod,
+              notes: v.notes ?? null,
+              attachments: attachments.length > 0 ? attachments : undefined,
+            })
           }
         >
           <Form.Item name="craftVillageId" label="Làng nghề" rules={[{ required: true, message: 'Chọn làng nghề' }]}>
@@ -135,6 +150,75 @@ export const SubmissionList: React.FC = () => {
           </Form.Item>
           <Form.Item name="notes" label="Ghi chú">
             <Input.TextArea rows={3} />
+          </Form.Item>
+
+          <Form.Item label="Tài liệu đính kèm (PDF, Word, Excel - tối đa 20MB)">
+            <Upload.Dragger
+              multiple
+              accept=".pdf,.doc,.docx,.xls,.xlsx"
+              fileList={[]}
+              showUploadList={false}
+              disabled={uploading}
+              customRequest={async ({ file, onSuccess, onError }) => {
+                setUploading(true)
+                try {
+                  const res = await uploadDocument(file as File)
+                  if (res.success && res.data) {
+                    setAttachments((prev) => [
+                      ...prev,
+                      {
+                        fileName: (file as File).name,
+                        fileUrl: res.data as string,
+                        fileSize: (file as File).size,
+                      },
+                    ])
+                    message.success(`Đã tải lên: ${(file as File).name}`)
+                    onSuccess?.(res.data)
+                  } else {
+                    message.error(res.message || 'Upload thất bại')
+                    onError?.(new Error(res.message || 'Upload thất bại'))
+                  }
+                } catch (err) {
+                  message.error(getApiErrorMessage(err))
+                  onError?.(err as Error)
+                } finally {
+                  setUploading(false)
+                }
+              }}
+            >
+              <p className="ant-upload-drag-icon">
+                <InboxOutlined />
+              </p>
+              <p className="ant-upload-text">Nhấn hoặc kéo thả tài liệu vào đây để tải lên</p>
+              <p className="ant-upload-hint">Hỗ trợ PDF, DOC, DOCX, XLS, XLSX. Tối đa 20MB mỗi file.</p>
+            </Upload.Dragger>
+
+            {attachments.length > 0 && (
+              <div style={{ marginTop: 8 }}>
+                {attachments.map((a, idx) => (
+                  <div
+                    key={`${a.fileUrl}-${idx}`}
+                    style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}
+                  >
+                    <PaperClipOutlined />
+                    <a href={a.fileUrl} target="_blank" rel="noreferrer" style={{ flex: 1 }}>
+                      {a.fileName}
+                    </a>
+                    <span style={{ color: '#999', fontSize: 12 }}>
+                      {(a.fileSize / 1024).toFixed(0)} KB
+                    </span>
+                    <Button
+                      type="link"
+                      danger
+                      size="small"
+                      onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== idx))}
+                    >
+                      Xóa
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
           </Form.Item>
         </Form>
       </Modal>

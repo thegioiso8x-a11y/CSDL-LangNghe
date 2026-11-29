@@ -384,6 +384,8 @@ export interface MetricListDto {
   enterpriseCount: number
   isEffective: number | null
   importedAt: string
+  // Trạng thái hồ sơ trình duyệt: 0=Draft, 1=PendingProvince, 2=ApprovedProvince, 3=Published, 9=Rejected
+  workflowStatus: number
 }
 
 export interface CreateMetricDto {

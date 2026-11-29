@@ -96,7 +96,12 @@ public class GetMetricListQueryHandler : IRequestHandler<GetMetricListQuery, Pag
                 x.HouseholdCount,
                 x.EnterpriseCount,
                 x.IsEffective,
-                x.ImportedAt
+                x.ImportedAt,
+                // Trạng thái hồ sơ trình duyệt tương ứng; nếu chưa có workflow -> Draft (0)
+                _context.SubmissionWorkflows
+                    .Where(w => w.CraftVillageId == x.CraftVillageId && w.ReportPeriod == x.ReportPeriod)
+                    .Select(w => (byte?)w.CurrentStatus)
+                    .FirstOrDefault() ?? 0
             ))
             .ToListAsync(cancellationToken);
 

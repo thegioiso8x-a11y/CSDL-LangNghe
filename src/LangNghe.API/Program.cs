@@ -61,8 +61,13 @@ builder.Services.AddAuthorization(options =>
         p => p.RequireClaim("permission", PermissionCodes.VillageUpdate));
     options.AddPolicy("VillageDelete",
         p => p.RequireClaim("permission", PermissionCodes.VillageDelete));
+    // Publish: cho phép user có permission VILLAGE.PUBLISH (TW) HOẶC user cấp Tỉnh (dataScope=2).
+    // Việc chặn Tỉnh A publish dữ liệu Tỉnh B được xử lý ở Handler qua ValidateVillageAccessAsync.
     options.AddPolicy("VillagePublish",
-        p => p.RequireClaim("permission", PermissionCodes.VillagePublish));
+        p => p.RequireAssertion(ctx =>
+            ctx.User.HasClaim("permission", PermissionCodes.VillagePublish)
+            || ctx.User.HasClaim("dataScope", "1")
+            || ctx.User.HasClaim("dataScope", "2")));
     options.AddPolicy("VillageRead",
         p => p.RequireClaim("permission", PermissionCodes.VillageRead));
     options.AddPolicy("VillageApprove",

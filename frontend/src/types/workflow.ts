@@ -1,6 +1,8 @@
 // DTOs cho module Nháp (Draft) và Quy trình trình duyệt (Workflow/Submission)
 // Khớp 100% với DraftDtos.cs và WorkflowDtos.cs của backend
 
+import type { MetricDto } from './entities'
+
 // ========================
 // DRAFT (NHÁP)
 // ========================
@@ -46,6 +48,23 @@ export interface SubmissionDto {
   rejectedAt: string | null
   rejectionReason: string | null
   version: number
+  attachments: SubmissionAttachmentDto[]
+  // Chi tiết 47 chỉ tiêu định kỳ của hồ sơ (null nếu chưa có dữ liệu)
+  periodicMetric: MetricDto | null
+}
+
+// Tài liệu đính kèm của hồ sơ trình duyệt
+export interface SubmissionAttachmentDto {
+  fileName: string
+  fileUrl: string
+  fileSize: number
+}
+
+// Thông tin tài liệu đính kèm gửi lên khi trình duyệt
+export interface SubmissionAttachmentInputDto {
+  fileName: string
+  fileUrl: string
+  fileSize: number
 }
 
 export interface SubmissionFilterDto {
@@ -65,6 +84,7 @@ export interface SubmitWorkflowDto {
   craftVillageId: number
   reportPeriod: string
   notes: string | null
+  attachments?: SubmissionAttachmentInputDto[]
 }
 
 // Backend: RejectWorkflowDto(string Reason)

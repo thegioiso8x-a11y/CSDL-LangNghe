@@ -25,6 +25,12 @@ public class SubmissionWorkflow
     public int Version { get; set; }
     public string? Notes { get; set; }
 
+    /// <summary>
+    /// Danh sách tài liệu đính kèm (JSON array: [{fileName, fileUrl, fileSize}]).
+    /// Lưu dạng JSON trong cột Attachments NVARCHAR(MAX).
+    /// </summary>
+    public string? Attachments { get; set; }
+
     // Navigation properties
     public CraftVillage? CraftVillage { get; set; }
     public User? UserXa { get; set; }

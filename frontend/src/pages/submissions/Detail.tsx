@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
-import { Card, Descriptions, Button, Space, Typography, Alert, Spin, Modal, Input, Popconfirm, message } from 'antd'
-import { ArrowLeftOutlined, CheckOutlined, CloseOutlined, GlobalOutlined } from '@ant-design/icons'
+import { Card, Descriptions, Button, Space, Typography, Alert, Spin, Modal, Input, Popconfirm, message, List, Empty } from 'antd'
+import { ArrowLeftOutlined, CheckOutlined, CloseOutlined, GlobalOutlined, PaperClipOutlined, DownloadOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getSubmissionById, approveSubmission, rejectSubmission, publishSubmission } from '../../api/workflow'
@@ -9,6 +9,7 @@ import { formatDateTime } from '../../utils/format'
 import { getApiErrorMessage } from '../../hooks/useApiError'
 import { PermissionGate } from '../../components/common/PermissionGate'
 import { SubmissionStatusTag } from './status'
+import { MetricReadOnlyView } from '../periodic-metrics/MetricReadOnlyView'
 
 const { Title } = Typography
 
@@ -115,6 +116,65 @@ export const SubmissionDetail: React.FC = () => {
           <span style={{ whiteSpace: 'pre-wrap' }}>{s.notes || '-'}</span>
         </Descriptions.Item>
       </Descriptions>
+
+      {/* Tài liệu đính kèm */}
+      <Card
+        type="inner"
+        title={
+          <Space>
+            <PaperClipOutlined />
+            <span>Tài liệu đính kèm</span>
+          </Space>
+        }
+        style={{ marginTop: 16 }}
+      >
+        {s.attachments && s.attachments.length > 0 ? (
+          <List
+            dataSource={s.attachments}
+            renderItem={(item) => (
+              <List.Item
+                actions={[
+                  <Button
+                    key="download"
+                    type="link"
+                    icon={<DownloadOutlined />}
+                    href={item.fileUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Tải / Xem
+                  </Button>,
+                ]}
+              >
+                <List.Item.Meta
+                  avatar={<PaperClipOutlined style={{ fontSize: 18, color: '#1677ff' }} />}
+                  title={
+                    <a href={item.fileUrl} target="_blank" rel="noreferrer">
+                      {item.fileName}
+                    </a>
+                  }
+                  description={`${(item.fileSize / 1024).toFixed(0)} KB`}
+                />
+              </List.Item>
+            )}
+          />
+        ) : (
+          <Empty description="Không có tài liệu đính kèm" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+        )}
+      </Card>
+
+      {/* Chi tiết 47 chỉ tiêu định kỳ (read-only) */}
+      <Card
+        type="inner"
+        title="Chi tiết chỉ tiêu định kỳ (47 chỉ tiêu)"
+        style={{ marginTop: 16 }}
+      >
+        {s.periodicMetric ? (
+          <MetricReadOnlyView metric={s.periodicMetric} />
+        ) : (
+          <Empty description="Chưa có dữ liệu chỉ tiêu định kỳ cho kỳ báo cáo này" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+        )}
+      </Card>
 
       <Modal
         title="Từ chối hồ sơ"

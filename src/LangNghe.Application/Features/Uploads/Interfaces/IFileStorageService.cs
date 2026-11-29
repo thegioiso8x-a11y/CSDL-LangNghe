@@ -11,6 +11,11 @@ public interface IFileStorageService
     Task<string> SaveImageAsync(Stream stream, string originalFileName, string category, CancellationToken ct = default);
 
     /// <summary>
+    /// Lưu file tài liệu (PDF/DOC/DOCX/XLS/XLSX) vào storage. Trả về URL tương đối.
+    /// </summary>
+    Task<string> SaveDocumentAsync(Stream stream, string originalFileName, string category, CancellationToken ct = default);
+
+    /// <summary>
     /// Xóa file ảnh theo URL tương đối. Không lỗi nếu file không tồn tại.
     /// </summary>
     Task DeleteAsync(string relativeUrl, CancellationToken ct = default);

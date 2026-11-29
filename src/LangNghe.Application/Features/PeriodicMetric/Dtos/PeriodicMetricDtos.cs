@@ -69,7 +69,9 @@ public record MetricListDto(
     int HouseholdCount,
     int EnterpriseCount,
     int? IsEffective,
-    DateTime ImportedAt
+    DateTime ImportedAt,
+    // Trạng thái hồ sơ trình duyệt tương ứng (0=Draft nếu chưa có workflow, 1=PendingProvince, 2=ApprovedProvince, 3=Published, 9=Rejected)
+    byte WorkflowStatus
 );
 
 public record CreateMetricDto(

@@ -1,4 +1,5 @@
 using LangNghe.Application.Common;
+using LangNghe.Application.Features.PeriodicMetric.Dtos;
 using System;
 
 namespace LangNghe.Application.Features.Workflow.Dtos;
@@ -18,7 +19,16 @@ public record SubmissionDto
     public DateTime? RejectedAt { get; init; }
     public string? RejectionReason { get; init; }
     public int Version { get; init; }
+
+    /// <summary>Danh sách tài liệu đính kèm của hồ sơ.</summary>
+    public List<SubmissionAttachmentDto> Attachments { get; init; } = new();
+
+    /// <summary>Chi tiết 47 chỉ tiêu định kỳ của hồ sơ (theo làng nghề + kỳ báo cáo).</summary>
+    public MetricDto? PeriodicMetric { get; init; }
 }
+
+/// <summary>Tài liệu đính kèm của hồ sơ trình duyệt.</summary>
+public record SubmissionAttachmentDto(string FileName, string FileUrl, long FileSize);
 
 public record SubmissionFilterDto : PageRequest
 {
@@ -29,4 +39,11 @@ public record SubmissionFilterDto : PageRequest
 
 public record RejectWorkflowDto(string Reason);
 
-public record SubmitWorkflowDto(int CraftVillageId, string ReportPeriod, string? Notes);
+public record SubmitWorkflowDto(
+    int CraftVillageId,
+    string ReportPeriod,
+    string? Notes,
+    List<SubmissionAttachmentInputDto>? Attachments = null);
+
+/// <summary>Thông tin tài liệu đính kèm do client gửi lên khi trình duyệt.</summary>
+public record SubmissionAttachmentInputDto(string FileName, string FileUrl, long FileSize);

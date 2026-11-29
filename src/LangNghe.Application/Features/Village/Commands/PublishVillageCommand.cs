@@ -11,11 +11,16 @@ public class PublishVillageCommandHandler : IRequestHandler<PublishVillageComman
 {
     private readonly ILangNgheDbContext _context;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IVillageOwnershipService _villageOwnership;
 
-    public PublishVillageCommandHandler(ILangNgheDbContext context, ICurrentUserService currentUserService)
+    public PublishVillageCommandHandler(
+        ILangNgheDbContext context,
+        ICurrentUserService currentUserService,
+        IVillageOwnershipService villageOwnership)
     {
         _context = context;
         _currentUserService = currentUserService;
+        _villageOwnership = villageOwnership;
     }
 
     public async Task<bool> Handle(PublishVillageCommand request, CancellationToken cancellationToken)
@@ -26,6 +31,17 @@ public class PublishVillageCommandHandler : IRequestHandler<PublishVillageComman
         if (entity == null)
         {
             throw new NotFoundException("CraftVillage", request.Id);
+        }
+
+        // Cho phép TW (1) và Tỉnh (2) thực hiện công bố.
+        var dataScope = _currentUserService.DataScope;
+        if (dataScope != 1 && dataScope != 2)
+            throw new ForbiddenException("Chỉ cấp TW hoặc Tỉnh mới có quyền công bố.");
+
+        // Tỉnh (DataScope=2) chỉ được công bố làng nghề thuộc tỉnh mình.
+        if (dataScope == 2)
+        {
+            await _villageOwnership.ValidateVillageAccessAsync(request.Id, cancellationToken);
         }
 
         if (request.Publish)

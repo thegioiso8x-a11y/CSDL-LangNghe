@@ -101,9 +101,30 @@ public class GetDashboardMetricsQueryHandler : IRequestHandler<GetDashboardMetri
                 throw new ForbiddenException("Bạn không có quyền xem dữ liệu toàn quốc.");
             }
 
+            if (!_currentUser.RegionId.HasValue)
+            {
+                throw new ForbiddenException("Tài khoản của bạn chưa được gán vùng dữ liệu.");
+            }
+
             if (request.RegionId != _currentUser.RegionId)
             {
-                throw new ForbiddenException("Bạn không có quyền xem dữ liệu của vùng này.");
+                // Nếu là cấp Xã (DataScope=3) -> Chỉ được xem đúng xã của mình
+                if (_currentUser.DataScope == 3)
+                {
+                    throw new ForbiddenException("Bạn không có quyền xem dữ liệu của vùng này.");
+                }
+
+                // Nếu là cấp Tỉnh (DataScope=2) -> Được xem các Xã/Phường trực thuộc Tỉnh mình
+                if (_currentUser.DataScope == 2)
+                {
+                    var isChildRegion = await _context.Regions
+                        .AnyAsync(r => r.Id == request.RegionId && r.ParentId == _currentUser.RegionId, cancellationToken);
+
+                    if (!isChildRegion)
+                    {
+                        throw new ForbiddenException("Bạn không có quyền xem dữ liệu của vùng này.");
+                    }
+                }
             }
         }
 

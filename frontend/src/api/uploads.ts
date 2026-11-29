@@ -13,3 +13,14 @@ export async function uploadImage(
   })
   return data
 }
+
+// Upload tài liệu đính kèm (PDF/DOC/DOCX/XLS/XLSX) cho hồ sơ trình duyệt
+export async function uploadDocument(file: File, category = 'submissions') {
+  const formData = new FormData()
+  formData.append('file', file)
+  formData.append('category', category)
+  const { data } = await api.post<ApiResponse<string>>('/uploads/document', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return data
+}

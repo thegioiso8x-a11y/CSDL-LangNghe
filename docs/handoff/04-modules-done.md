@@ -263,5 +263,26 @@ API integration:
 - **GIS-4**: `LocationPicker` trong Form Tạo/Sửa làng nghề; Nút "Tìm tọa độ tự động"; `BatchGeocodeJob` chạy Hangfire 1h sáng hàng ngày.
 - **Kiến trúc Frontend MapLibre**: Nhúng CDN vào `index.html`, dùng biến toàn cục `window.maplibregl` để triệt tiêu lỗi Vite Worker/White Screen. Ép `map.resize()` trong `setTimeout` để chống xẹp chiều cao trong Ant Form.
 
+### ✅ Submission Attachments & Province Publish (Đợt 12)
+
+**1. Đính kèm tài liệu khi gửi hồ sơ trình duyệt:**
+- Thêm API upload tài liệu: `POST /api/v1/uploads/document` (multipart: `file`, `category`) — hỗ trợ **PDF, DOC, DOCX, XLS, XLSX**, tối đa **20MB/file**. Lưu Local qua `IFileStorageService.SaveDocumentAsync` vào `wwwroot/uploads/{category}/{yyyy}/{MM}/{guid}.{ext}`, trả về URL tương đối.
+- Lưu danh sách file dạng **JSON** ở cột `Attachments` (NVARCHAR(MAX)) của bảng `Fact_SubmissionWorkflow` (migration `docs/migrations/20261124_add_submission_attachments.sql`). Cấu trúc mỗi phần tử: `{ fileName, fileUrl, fileSize }`.
+- `SubmitWorkflowDto` mở rộng thêm `Attachments` (danh sách `SubmissionAttachmentInputDto`); `SubmitWorkflowCommand` serialize sang JSON khi lưu (cả nhánh tạo mới và cập nhật).
+- `GetSubmissionByIdQuery` deserialize JSON → `SubmissionDto.Attachments` (bọc try/catch `JsonException`).
+- Frontend: Modal "Gửi trình duyệt" (`pages/submissions/List.tsx`) có `<Upload.Dragger>` upload file → nhận URL → gửi kèm payload. Trang Detail (`pages/submissions/Detail.tsx`) hiển thị danh sách file (tên, kích thước, nút Tải/Xem) để cấp trên xác thực trước khi Duyệt/Từ chối.
+
+**2. Mở quyền Publish cho DataScope=2 (Tỉnh):**
+- Policy `VillagePublish` (`Program.cs`) đổi sang `RequireAssertion`: cho phép có permission `VILLAGE.PUBLISH` **HOẶC** `dataScope` claim = `1`/`2`.
+- `PublishWorkflowCommandHandler` + `PublishVillageCommandHandler`: cho phép DataScope `1` và `2`; khi DataScope=2 **bắt buộc** gọi `ValidateVillageAccessAsync` để đảm bảo Tỉnh A không publish dữ liệu Tỉnh B (ném `ForbiddenException` nếu sai vùng). Không thay đổi luồng Status/Workflow.
+
+**3. Hiển thị đầy đủ 47 chỉ tiêu trong hồ sơ trình duyệt:**
+- `SubmissionDto` thêm `PeriodicMetric` (kiểu `MetricDto`). `GetSubmissionByIdQuery` truy vấn `VillagePeriodicMetrics` theo `CraftVillageId` + `ReportPeriod` của hồ sơ, map đầy đủ 47 chỉ tiêu.
+- Frontend: component read-only `pages/periodic-metrics/MetricReadOnlyView.tsx` (7 nhóm Descriptions) render trong trang Detail hồ sơ.
+
+**4. Nút "Gửi trình duyệt" ở danh sách Chỉ tiêu định kỳ:**
+- `MetricListDto` thêm `WorkflowStatus` (byte) — lấy từ `SubmissionWorkflows` theo (CraftVillageId, ReportPeriod); chưa có workflow → 0 (Draft).
+- Frontend `pages/periodic-metrics/List.tsx`: nút "Gửi trình duyệt" chỉ hiện khi `workflowStatus` = 0 (Draft) hoặc 9 (Rejected); gọi `POST /api/v1/submissions/submit`, thông báo + refetch.
+
 ## 🐳 Lưu ý Deploy Docker
 - Bắt buộc dùng lệnh `docker compose build --no-cache api` khi deploy có thay đổi logic Query/Bảo mật.

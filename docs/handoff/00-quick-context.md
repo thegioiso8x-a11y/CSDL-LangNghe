@@ -20,6 +20,7 @@ CMS nội bộ quản lý làng nghề VN cho Bộ NN&PTNT.
 - Audit log + User Management + Hangfire + Notification in-app
 - Bản đồ số (GIS): Bản đồ làng nghề, Geocode tự động, Batch geocode job.
 - **Frontend (Đợt 10) hoàn tất 100%**: 15+ module pages + **Landing Page** (route `/` public, có nút đăng nhập) + MainLayout + Auth + tất cả CRUD/Dashboard/Import/Audit/User/Notification/GIS.
+- **Đợt 12 (mới):** Đính kèm tài liệu khi gửi hồ sơ trình duyệt (PDF/DOC/XLS, ≤20MB, lưu JSON cột `Attachments` của `Fact_SubmissionWorkflow`) + hiển thị file ở trang Detail; **Mở quyền Publish cho Tỉnh (DataScope=2)** kèm validate chỉ publish tỉnh mình; hiển thị đầy đủ **47 chỉ tiêu** trong hồ sơ trình duyệt; nút "Gửi trình duyệt" ở danh sách Chỉ tiêu định kỳ (chỉ hiện khi Draft/Rejected); fix Dashboard DataScope cho Tỉnh xem Xã thuộc tỉnh mình.
 
 ## Đang làm tiếp
 - (Không còn hạng mục lớn dang dở — chờ yêu cầu mới)

@@ -1,4 +1,5 @@
 using LangNghe.Application.Common;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using LangNghe.Domain.Constants;
@@ -59,6 +60,7 @@ public class SubmitWorkflowCommandHandler : IRequestHandler<SubmitWorkflowComman
             existingWorkflow.CurrentStatus = 1;
             existingWorkflow.SentToProvinceAt = System.DateTime.UtcNow;
             existingWorkflow.Notes = request.Dto.Notes;
+            existingWorkflow.Attachments = SerializeAttachments(request.Dto.Attachments);
             existingWorkflow.Version += 1;
             
             await _context.SaveChangesAsync(cancellationToken);
@@ -75,6 +77,7 @@ public class SubmitWorkflowCommandHandler : IRequestHandler<SubmitWorkflowComman
             CreatedAt = System.DateTime.UtcNow,
             SentToProvinceAt = System.DateTime.UtcNow,
             Notes = request.Dto.Notes,
+            Attachments = SerializeAttachments(request.Dto.Attachments),
             Version = 1
         };
 
@@ -83,6 +86,26 @@ public class SubmitWorkflowCommandHandler : IRequestHandler<SubmitWorkflowComman
         await NotifyProvinceAsync(newWorkflow, cancellationToken);
 
         return ApiResponse<long>.Ok(newWorkflow.Id);
+    }
+
+    /// <summary>
+    /// Chuyển danh sách tài liệu đính kèm sang JSON để lưu vào cột Attachments.
+    /// Trả về null nếu không có tài liệu.
+    /// </summary>
+    private static string? SerializeAttachments(List<SubmissionAttachmentInputDto>? attachments)
+    {
+        if (attachments == null || attachments.Count == 0)
+            return null;
+
+        var cleaned = attachments
+            .Where(a => !string.IsNullOrWhiteSpace(a.FileUrl))
+            .Select(a => new SubmissionAttachmentDto(
+                string.IsNullOrWhiteSpace(a.FileName) ? "Tài liệu" : a.FileName,
+                a.FileUrl,
+                a.FileSize))
+            .ToList();
+
+        return cleaned.Count == 0 ? null : JsonSerializer.Serialize(cleaned);
     }
 
     private async Task NotifyProvinceAsync(SubmissionWorkflow workflow, CancellationToken cancellationToken)

@@ -1,4 +1,4 @@
-# ⚠️ 36 BUG ĐÃ FIX — TRÁNH LẶP LẠI
+# ⚠️ 39 BUG ĐÃ FIX — TRÁNH LẶP LẠI
 
 | # | Bug | Fix |
 |---|---|---|
@@ -38,6 +38,9 @@
 | 34 | Rò rỉ dữ liệu (User Tỉnh/Xã thấy dữ liệu tỉnh khác) do Global Query Filter bị cache DataScope | Xóa Global Query Filter, dùng Extension ApplyDataScopeFilter trong tất cả Handler (gồm cả GetById) |
 | 35 | Trang danh sách làng nghề hiển thị thừa cột STT, Ảnh, tách Trạng thái/Công bố | Ẩn STT/Ảnh, gộp cột Trạng thái & Công bố |
 | 36 | Upload Frontend báo "Vui lòng chọn file" dù đã chọn | Thêm fallback originFileObj hoặc file trong mutation |
+| 37 | Dashboard chặn Tỉnh xem Xã thuộc Tỉnh mình | Cập nhật logic check DataScope trong `GetDashboardMetricsQueryHandler`: DataScope=2 được xem RegionId của Tỉnh mình HOẶC các Xã/Phường trực thuộc (kiểm tra qua `ParentId`); DataScope=3 chỉ xem đúng Xã của mình. |
+| 38 | Tỉnh không thể Publish hồ sơ | Nới lỏng Policy `VillagePublish` (RequireAssertion: permission HOẶC dataScope 1/2) + Handler cho phép DataScope 1/2 và thêm validate `ValidateVillageAccessAsync` (chỉ publish tỉnh mình). |
+| 39 | Lỗi UI khoảng cách nút "Sao chép kì trước" / "Thêm mới" | Thêm `style={{ marginRight: 8 }}` cho nút "Sao chép kỳ trước" trong `List.tsx`. |
 ## Nguyên tắc rút ra
 
 1. **KHÔNG share collection** giữa 2 navigation property → EF sinh shadow FK.

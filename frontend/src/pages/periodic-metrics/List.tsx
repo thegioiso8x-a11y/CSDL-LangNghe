@@ -9,6 +9,7 @@ import {
   Typography,
   Row,
   Col,
+  message,
 } from 'antd'
 import {
   PlusOutlined,
@@ -17,15 +18,19 @@ import {
   EditOutlined,
   DeleteOutlined,
   ReloadOutlined,
+  SendOutlined,
 } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useMutation } from '@tanstack/react-query'
 import type { ColumnsType } from 'antd/es/table'
 import type { MetricListDto, MetricFilterDto } from '../../types/entities'
 import { getPeriodicMetrics, deletePeriodicMetric } from '../../api/periodicMetrics'
+import { submitWorkflow } from '../../api/workflow'
+import { getApiErrorMessage } from '../../hooks/useApiError'
 import { getVillages } from '../../api/villages'
 import { getRegionTree } from '../../api/categories'
 import { useList, useDelete } from '../../hooks/useCRUD'
+import { useAuth } from '../../contexts/AuthContext'
 import { DataTable } from '../../components/common/DataTable'
 import { DeleteConfirm } from '../../components/common/DeleteConfirm'
 import { PermissionGate } from '../../components/common/PermissionGate'
@@ -83,6 +88,11 @@ export const PeriodicMetricList: React.FC = () => {
       value: v.id,
     })) || []
 
+  // Thông tin user hiện tại để xử lý phân quyền DataScope cho bộ lọc
+  const { user } = useAuth()
+  const isProvinceScope = user?.dataScope === 2
+  const isCommuneScope = user?.dataScope === 3
+
   // Danh sách tỉnh/thành cho dropdown filter
   const { data: regionTreeData } = useQuery({
     queryKey: ['regions', 'tree'],
@@ -90,11 +100,46 @@ export const PeriodicMetricList: React.FC = () => {
     staleTime: 300_000,
   })
 
-  const provinceOptions =
-    regionTreeData?.data?.map((p) => ({
-      label: p.name,
-      value: p.id,
-    })) || []
+  const provinceList = regionTreeData?.data ?? []
+
+  // DataScope=2 (Tỉnh): khóa Tỉnh của user, chỉ cho chọn Xã thuộc Tỉnh đó.
+  // DataScope=3 (Xã): khóa cả Tỉnh lẫn Xã của user.
+  // DataScope=1 (TW): chọn tự do Tỉnh -> load Xã của Tỉnh đó.
+  const provinceOptions = provinceList.map((p) => ({
+    label: p.name,
+    value: p.id,
+  }))
+
+  // Tỉnh đang được chọn (ưu tiên filter, fallback về Tỉnh của user nếu DataScope=2/3)
+  const effectiveProvinceId =
+    filter.provinceId ?? (isProvinceScope || isCommuneScope ? user?.regionId ?? undefined : undefined)
+
+  const selectedProvince = provinceList.find((p) => p.id === effectiveProvinceId)
+  const communeList = selectedProvince?.children ?? []
+
+  const communeOptions = communeList.map((cm) => ({
+    label: cm.name,
+    value: cm.id,
+  }))
+
+  // Đổi Tỉnh -> reset Xã đã chọn để tránh lệch dữ liệu
+  const handleProvinceChange = (provinceId: number | undefined) => {
+    setFilter((prev) => ({
+      ...prev,
+      page: 1,
+      provinceId,
+      communeId: undefined,
+    }))
+  }
+
+  // Đổi Xã -> gửi communeId lên API
+  const handleCommuneChange = (communeId: number | undefined) => {
+    setFilter((prev) => ({
+      ...prev,
+      page: 1,
+      communeId,
+    }))
+  }
 
   // TanStack Query qua generic useList
   const { data, isLoading, refetch } = useList(
@@ -109,6 +154,21 @@ export const PeriodicMetricList: React.FC = () => {
     ['periodic-metrics', 'list'],
     { successMessage: 'Xóa chỉ tiêu định kỳ thành công' }
   )
+
+  // Gửi hồ sơ trình duyệt (Xã -> Tỉnh) cho 1 chỉ tiêu
+  const submitMutation = useMutation({
+    mutationFn: (record: MetricListDto) =>
+      submitWorkflow({
+        craftVillageId: record.craftVillageId,
+        reportPeriod: record.reportPeriod,
+        notes: null,
+      }),
+    onSuccess: () => {
+      message.success('Đã gửi hồ sơ trình duyệt lên Tỉnh')
+      refetch()
+    },
+    onError: (err) => message.error(getApiErrorMessage(err)),
+  })
 
   const columns: ColumnsType<MetricListDto> = [
     {
@@ -213,6 +273,20 @@ export const PeriodicMetricList: React.FC = () => {
             }}
           />
 
+          {/* Gửi trình duyệt: chỉ hiện khi hồ sơ ở trạng thái Draft (0) hoặc Rejected (9) */}
+          {(record.workflowStatus === 0 || record.workflowStatus === 9) && (
+            <PermissionGate permission="VILLAGE.CREATE">
+              <Button
+                type="text"
+                icon={<SendOutlined />}
+                size="small"
+                title="Gửi trình duyệt"
+                loading={submitMutation.isPending}
+                onClick={() => submitMutation.mutate(record)}
+              />
+            </PermissionGate>
+          )}
+
           <PermissionGate permission="VILLAGE.UPDATE">
             <Button
               type="text"
@@ -260,6 +334,7 @@ export const PeriodicMetricList: React.FC = () => {
               <PermissionGate permission="VILLAGE.CREATE">
                 <Button
                   icon={<CopyOutlined />}
+                  style={{ marginRight: 8 }}
                   onClick={() => setCopyModalOpen(true)}
                 >
                   Sao chép kỳ trước
@@ -297,15 +372,30 @@ export const PeriodicMetricList: React.FC = () => {
               />
             </Col>
 
-            <Col xs={24} sm={12} md={5}>
+            <Col xs={24} sm={12} md={4}>
               <Select
                 placeholder="Lọc theo Tỉnh / TP"
                 options={provinceOptions}
-                value={filter.provinceId}
-                onChange={(val) =>
-                  setFilter((prev) => ({ ...prev, provinceId: val, page: 1 }))
+                value={effectiveProvinceId}
+                onChange={handleProvinceChange}
+                disabled={isProvinceScope || isCommuneScope}
+                allowClear={!isProvinceScope && !isCommuneScope}
+                showSearch
+                style={{ width: '100%' }}
+                filterOption={(input, option) =>
+                  (option?.label as string)?.toLowerCase().includes(input.toLowerCase())
                 }
-                allowClear
+              />
+            </Col>
+
+            <Col xs={24} sm={12} md={4}>
+              <Select
+                placeholder="Lọc theo Xã / Phường"
+                options={communeOptions}
+                value={filter.communeId}
+                onChange={handleCommuneChange}
+                disabled={!effectiveProvinceId || isCommuneScope}
+                allowClear={!isCommuneScope}
                 showSearch
                 style={{ width: '100%' }}
                 filterOption={(input, option) =>

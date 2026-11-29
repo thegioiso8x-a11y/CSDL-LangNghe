@@ -18,7 +18,10 @@ public class SubmissionWorkflowConfiguration : IEntityTypeConfiguration<Submissi
         builder.Property(x => x.ReportPeriod).IsRequired().HasMaxLength(10).IsUnicode(false);
         builder.Property(x => x.RejectionReason).HasMaxLength(1000);
         builder.Property(x => x.Notes).HasMaxLength(1000);
-        
+
+        // Danh sách tài liệu đính kèm lưu dạng JSON (NVARCHAR(MAX))
+        builder.Property(x => x.Attachments).HasColumnType("nvarchar(max)");
+
         builder.Property(x => x.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
 
         // UQ
