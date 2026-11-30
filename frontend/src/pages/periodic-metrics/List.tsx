@@ -243,18 +243,6 @@ export const PeriodicMetricList: React.FC = () => {
       render: (hh: number) => formatNumber(hh),
     },
     {
-      title: 'Hiệu quả',
-      dataIndex: 'isEffective',
-      key: 'isEffective',
-      width: 120,
-      align: 'center',
-      render: (eff: number | null) => {
-        if (eff === 1) return <Tag color="success">Hiệu quả</Tag>
-        if (eff === 0) return <Tag color="default">Không hiệu quả</Tag>
-        return <Tag color="warning">Chưa đánh giá</Tag>
-      },
-    },
-    {
       title: 'Thao tác',
       key: 'actions',
       width: 130,

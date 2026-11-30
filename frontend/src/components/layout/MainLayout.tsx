@@ -84,7 +84,7 @@ export const MainLayout: React.FC = () => {
     { key: '/periodic-metrics', icon: <LineChartOutlined />, label: 'Chỉ tiêu định kỳ' },
     {
       key: 'workflow',
-      icon: <AuditOutlined />,
+      icon: <AuditOutlined style={{ color: '#52c41a' }} />,
       label: 'Nháp & Trình duyệt',
       children: [
         // Ẩn "Nháp của tôi" — tính năng chưa hoàn thiện

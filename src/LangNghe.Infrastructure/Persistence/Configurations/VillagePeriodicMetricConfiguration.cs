@@ -31,6 +31,9 @@ public class VillagePeriodicMetricConfiguration : IEntityTypeConfiguration<Villa
         builder.Property(x => x.TrainingNeed).HasMaxLength(1000);
         builder.Property(x => x.DataSource).HasMaxLength(50);
 
+        // Danh sách tài liệu đính kèm lưu dạng JSON (NVARCHAR(MAX))
+        builder.Property(x => x.Attachments).HasColumnType("nvarchar(max)");
+
         builder.Property(x => x.ExportRate).HasColumnType("decimal(5,2)");
         builder.Property(x => x.ImportMaterialRate).HasColumnType("decimal(5,2)");
         builder.Property(x => x.ProductionArea).HasColumnType("decimal(18,2)");

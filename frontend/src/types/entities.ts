@@ -367,6 +367,14 @@ export interface MetricDto {
   isEffective: number | null
   importedAt: string
   dataSource: string | null
+  attachments: MetricAttachmentDto[]
+}
+
+// Tài liệu đính kèm của chỉ tiêu định kỳ
+export interface MetricAttachmentDto {
+  fileName: string
+  fileUrl: string
+  fileSize: number
 }
 
 export interface MetricListDto {
@@ -426,6 +434,7 @@ export interface CreateMetricDto {
   hasTourLinkage: boolean
   annualVisitors?: number | null
   dataSource?: string | null
+  attachments?: MetricAttachmentDto[] | null
 }
 
 export interface UpdateMetricDto {
@@ -466,6 +475,7 @@ export interface UpdateMetricDto {
   hasTourLinkage: boolean
   annualVisitors?: number | null
   dataSource?: string | null
+  attachments?: MetricAttachmentDto[] | null
 }
 
 export interface MetricFilterDto {

@@ -3,23 +3,22 @@ import {
   Card,
   Form,
   Button,
-  Tabs,
   Space,
   Typography,
   Spin,
-  Badge,
   message,
+  Upload,
 } from 'antd'
-import { ArrowLeftOutlined, SaveOutlined } from '@ant-design/icons'
+import { ArrowLeftOutlined, SaveOutlined, InboxOutlined, PaperClipOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import type { TabsProps } from 'antd'
-import type { CreateMetricDto, UpdateMetricDto } from '../../types/entities'
+import type { CreateMetricDto, UpdateMetricDto, MetricAttachmentDto } from '../../types/entities'
 import {
   getPeriodicMetricById,
   createPeriodicMetric,
   updatePeriodicMetric,
 } from '../../api/periodicMetrics'
+import { uploadDocument } from '../../api/uploads'
 import { useApiError } from '../../hooks/useApiError'
 
 // 7 Tabs
@@ -103,8 +102,10 @@ export const PeriodicMetricForm: React.FC = () => {
 
   const [form] = Form.useForm()
   const [submitting, setSubmitting] = useState(false)
-  const [activeTab, setActiveTab] = useState('basic')
   const [tabErrorCounts, setTabErrorCounts] = useState<Record<string, number>>({})
+  // Danh sách tài liệu đính kèm đã upload thành công
+  const [attachments, setAttachments] = useState<MetricAttachmentDto[]>([])
+  const [uploading, setUploading] = useState(false)
   const { getErrorMessage } = useApiError()
 
   // Lấy chi tiết khi ở chế độ sửa
@@ -156,6 +157,7 @@ export const PeriodicMetricForm: React.FC = () => {
         hasTourLinkage: metric.hasTourLinkage,
         annualVisitors: metric.annualVisitors,
       })
+      setAttachments(metric.attachments ?? [])
     } else if (!isEdit) {
       form.setFieldsValue(DEFAULT_FORM_VALUES)
     }
@@ -205,6 +207,7 @@ export const PeriodicMetricForm: React.FC = () => {
           hasTourLinkage: Boolean(values.hasTourLinkage),
           annualVisitors: values.annualVisitors !== undefined && values.annualVisitors !== null ? Number(values.annualVisitors) : null,
           dataSource: values.dataSource ? String(values.dataSource) : null,
+          attachments: attachments.length > 0 ? attachments : null,
         }
         await updatePeriodicMetric({ id: metricId, data: updateDto })
         message.success('Cập nhật chỉ tiêu định kỳ thành công')
@@ -247,6 +250,7 @@ export const PeriodicMetricForm: React.FC = () => {
           hasTourLinkage: Boolean(values.hasTourLinkage),
           annualVisitors: values.annualVisitors !== undefined && values.annualVisitors !== null ? Number(values.annualVisitors) : null,
           dataSource: values.dataSource ? String(values.dataSource) : null,
+          attachments: attachments.length > 0 ? attachments : null,
         }
         await createPeriodicMetric(createDto)
         message.success('Tạo mới chỉ tiêu định kỳ thành công')
@@ -259,75 +263,39 @@ export const PeriodicMetricForm: React.FC = () => {
     }
   }
 
-  // Khi có lỗi validate, thống kê số lỗi theo từng tab và gắn badge đỏ
+  // Khi có lỗi validate, thống kê số lỗi theo từng nhóm (Card) và cuộn tới Card đầu tiên có lỗi
   const handleFinishFailed = (errorInfo: { errorFields: Array<{ name: (string | number)[] }> }) => {
     const errorFields = errorInfo.errorFields.map((f) => String(f.name[0]))
     const counts: Record<string, number> = {}
 
-    Object.entries(TAB_FIELDS).forEach(([tabKey, fields]) => {
+    Object.entries(TAB_FIELDS).forEach(([groupKey, fields]) => {
       const matchCount = errorFields.filter((ef) => fields.includes(ef)).length
       if (matchCount > 0) {
-        counts[tabKey] = matchCount
+        counts[groupKey] = matchCount
       }
     })
 
     setTabErrorCounts(counts)
     message.error('Vui lòng kiểm tra lại các trường thông tin chưa hợp lệ!')
 
-    // Tự động chuyển tới tab đầu tiên có lỗi
-    const firstErrorTab = Object.keys(TAB_FIELDS).find((key) => (counts[key] || 0) > 0)
-    if (firstErrorTab) {
-      setActiveTab(firstErrorTab)
+    // Cuộn tới Card đầu tiên có lỗi
+    const firstErrorGroup = Object.keys(TAB_FIELDS).find((key) => (counts[key] || 0) > 0)
+    if (firstErrorGroup) {
+      const el = document.getElementById(`metric-card-${firstErrorGroup}`)
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
   }
 
-  const renderTabTitle = (title: string, tabKey: string) => {
-    const count = tabErrorCounts[tabKey] || 0
+  // Tiêu đề Card kèm badge số lỗi (nếu có)
+  const cardTitle = (title: string, groupKey: string) => {
+    const count = tabErrorCounts[groupKey] || 0
     return (
       <Space size={6}>
         <span>{title}</span>
-        {count > 0 && <Badge count={count} size="small" />}
+        {count > 0 && <span style={{ color: '#ff4d4f', fontSize: 12 }}>({count} lỗi)</span>}
       </Space>
     )
   }
-
-  const tabItems: TabsProps['items'] = [
-    {
-      key: 'basic',
-      label: renderTabTitle('1. Cơ bản & Kỳ BC', 'basic'),
-      children: <TabBasic form={form} isEdit={isEdit} />,
-    },
-    {
-      key: 'product',
-      label: renderTabTitle('2. Sản phẩm & Công nghệ', 'product'),
-      children: <TabProductTech form={form} />,
-    },
-    {
-      key: 'scale',
-      label: renderTabTitle('3. Quy mô & Doanh thu', 'scale'),
-      children: <TabScale form={form} />,
-    },
-    {
-      key: 'labor',
-      label: renderTabTitle('4. Nhân lực & Nghệ nhân', 'labor'),
-      children: <TabLabor form={form} />,
-    },
-    {
-      key: 'digital',
-      label: renderTabTitle('5. Chuyển đổi số', 'digital'),
-      children: <TabDigital form={form} />,
-    },
-    {
-      key: 'environment',
-      label: renderTabTitle('6. Hạ tầng & Môi trường', 'environment'),
-      children: <TabEnvironment form={form} />,
-    },
-    {
-      key: 'tourism',
-      label: renderTabTitle('7. Du lịch & Dịch vụ', 'tourism'),
-      children: <TabTourism form={form} />,
-    },
-  ]
 
   if (isEdit && loadingDetail) {
     return (
@@ -377,13 +345,139 @@ export const PeriodicMetricForm: React.FC = () => {
             }
           }}
         >
-          {/* Tabs AntD 5 với items prop và destroyInactiveTabPane={false} để bảo toàn giá trị form */}
-          <Tabs
-            activeKey={activeTab}
-            onChange={setActiveTab}
-            items={tabItems}
-            destroyInactiveTabPane={false}
-          />
+          {/* Bố cục dạng trang cuộn dọc: mỗi nhóm chỉ tiêu là 1 Card */}
+          <Card
+            id="metric-card-basic"
+            type="inner"
+            title={cardTitle('1. Thông tin chung & Kỳ báo cáo', 'basic')}
+            style={{ marginBottom: 16 }}
+          >
+            <TabBasic form={form} isEdit={isEdit} />
+          </Card>
+
+          <Card
+            id="metric-card-product"
+            type="inner"
+            title={cardTitle('2. Sản phẩm & Công nghệ', 'product')}
+            style={{ marginBottom: 16 }}
+          >
+            <TabProductTech form={form} />
+          </Card>
+
+          <Card
+            id="metric-card-scale"
+            type="inner"
+            title={cardTitle('3. Quy mô & Doanh thu', 'scale')}
+            style={{ marginBottom: 16 }}
+          >
+            <TabScale form={form} />
+          </Card>
+
+          <Card
+            id="metric-card-labor"
+            type="inner"
+            title={cardTitle('4. Nhân lực & Nghệ nhân', 'labor')}
+            style={{ marginBottom: 16 }}
+          >
+            <TabLabor form={form} />
+          </Card>
+
+          <Card
+            id="metric-card-digital"
+            type="inner"
+            title={cardTitle('5. Chuyển đổi số & Di sản', 'digital')}
+            style={{ marginBottom: 16 }}
+          >
+            <TabDigital form={form} />
+          </Card>
+
+          <Card
+            id="metric-card-environment"
+            type="inner"
+            title={cardTitle('6. Hạ tầng & Môi trường & Chính sách', 'environment')}
+            style={{ marginBottom: 16 }}
+          >
+            <TabEnvironment form={form} />
+          </Card>
+
+          <Card
+            id="metric-card-tourism"
+            type="inner"
+            title={cardTitle('7. Du lịch & Trải nghiệm', 'tourism')}
+            style={{ marginBottom: 16 }}
+          >
+            <TabTourism form={form} />
+          </Card>
+
+          {/* Tài liệu đính kèm */}
+          <Card type="inner" title="8. Tài liệu đính kèm" style={{ marginBottom: 16 }}>
+            <Upload.Dragger
+              multiple
+              accept=".pdf,.doc,.docx,.xls,.xlsx"
+              fileList={[]}
+              showUploadList={false}
+              disabled={uploading}
+              customRequest={async ({ file, onSuccess, onError }) => {
+                setUploading(true)
+                try {
+                  const res = await uploadDocument(file as File)
+                  if (res.success && res.data) {
+                    setAttachments((prev) => [
+                      ...prev,
+                      {
+                        fileName: (file as File).name,
+                        fileUrl: res.data as string,
+                        fileSize: (file as File).size,
+                      },
+                    ])
+                    message.success(`Đã tải lên: ${(file as File).name}`)
+                    onSuccess?.(res.data)
+                  } else {
+                    message.error(res.message || 'Upload thất bại')
+                    onError?.(new Error(res.message || 'Upload thất bại'))
+                  }
+                } catch (err) {
+                  message.error(getErrorMessage(err))
+                  onError?.(err as Error)
+                } finally {
+                  setUploading(false)
+                }
+              }}
+            >
+              <p className="ant-upload-drag-icon">
+                <InboxOutlined />
+              </p>
+              <p className="ant-upload-text">Nhấn hoặc kéo thả tài liệu vào đây để tải lên</p>
+              <p className="ant-upload-hint">Hỗ trợ PDF, DOC, DOCX, XLS, XLSX. Tối đa 20MB mỗi file.</p>
+            </Upload.Dragger>
+
+            {attachments.length > 0 && (
+              <div style={{ marginTop: 8 }}>
+                {attachments.map((a, idx) => (
+                  <div
+                    key={`${a.fileUrl}-${idx}`}
+                    style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}
+                  >
+                    <PaperClipOutlined />
+                    <a href={a.fileUrl} target="_blank" rel="noreferrer" style={{ flex: 1 }}>
+                      {a.fileName}
+                    </a>
+                    <span style={{ color: '#999', fontSize: 12 }}>
+                      {(a.fileSize / 1024).toFixed(0)} KB
+                    </span>
+                    <Button
+                      type="link"
+                      danger
+                      size="small"
+                      onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== idx))}
+                    >
+                      Xóa
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
 
           <div style={{ marginTop: 24, textAlign: 'right', borderTop: '1px solid #f0f0f0', paddingTop: 16 }}>
             <Space>

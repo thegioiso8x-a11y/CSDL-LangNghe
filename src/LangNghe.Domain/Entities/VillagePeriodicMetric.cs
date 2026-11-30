@@ -63,6 +63,12 @@ public class VillagePeriodicMetric
     public DateTime ImportedAt { get; set; }
     public string? DataSource { get; set; }
 
+    /// <summary>
+    /// Danh sách tài liệu đính kèm (JSON array: [{fileName, fileUrl, fileSize}]).
+    /// Lưu dạng JSON trong cột Attachments NVARCHAR(MAX).
+    /// </summary>
+    public string? Attachments { get; set; }
+
     // Navigation properties
     public CraftVillage? CraftVillage { get; set; }
     public Region? Commune { get; set; }

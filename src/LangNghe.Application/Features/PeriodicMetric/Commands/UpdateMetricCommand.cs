@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using LangNghe.Application.Features.PeriodicMetric.Dtos;
@@ -71,9 +72,27 @@ public class UpdateMetricCommandHandler : IRequestHandler<UpdateMetricCommand, b
         entity.HasTourLinkage = request.Dto.HasTourLinkage;
         entity.AnnualVisitors = request.Dto.AnnualVisitors;
         entity.DataSource = request.Dto.DataSource;
+        entity.Attachments = SerializeAttachments(request.Dto.Attachments);
         await _context.SaveChangesAsync(cancellationToken);
 
         return true;
+    }
+
+    /// <summary>Chuyển danh sách tài liệu đính kèm sang JSON (null nếu rỗng).</summary>
+    private static string? SerializeAttachments(List<MetricAttachmentDto>? attachments)
+    {
+        if (attachments == null || attachments.Count == 0)
+            return null;
+
+        var cleaned = attachments
+            .Where(a => !string.IsNullOrWhiteSpace(a.FileUrl))
+            .Select(a => new MetricAttachmentDto(
+                string.IsNullOrWhiteSpace(a.FileName) ? "Tài liệu" : a.FileName,
+                a.FileUrl,
+                a.FileSize))
+            .ToList();
+
+        return cleaned.Count == 0 ? null : JsonSerializer.Serialize(cleaned);
     }
 }
 

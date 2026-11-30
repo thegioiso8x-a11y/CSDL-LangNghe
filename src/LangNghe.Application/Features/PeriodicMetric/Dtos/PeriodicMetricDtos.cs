@@ -52,8 +52,12 @@ public record MetricDto(
     decimal? ExportValueVND,
     int? IsEffective,
     DateTime ImportedAt,
-    string? DataSource
+    string? DataSource,
+    List<MetricAttachmentDto>? Attachments = null
 );
+
+/// <summary>Tài liệu đính kèm của chỉ tiêu định kỳ.</summary>
+public record MetricAttachmentDto(string FileName, string FileUrl, long FileSize);
 
 public record MetricListDto(
     long Id,
@@ -111,7 +115,8 @@ public record CreateMetricDto(
     bool HasTourismActivity,
     bool HasTourLinkage,
     long? AnnualVisitors,
-    string? DataSource
+    string? DataSource,
+    List<MetricAttachmentDto>? Attachments = null
 );
 
 public record UpdateMetricDto(
@@ -151,7 +156,8 @@ public record UpdateMetricDto(
     bool HasTourismActivity,
     bool HasTourLinkage,
     long? AnnualVisitors,
-    string? DataSource
+    string? DataSource,
+    List<MetricAttachmentDto>? Attachments = null
 );
 
 public record MetricFilterDto : PageRequest

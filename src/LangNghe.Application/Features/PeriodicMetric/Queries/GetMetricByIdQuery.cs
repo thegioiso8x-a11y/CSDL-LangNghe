@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using LangNghe.Application.Common;
@@ -86,7 +88,24 @@ public class GetMetricByIdQueryHandler : IRequestHandler<GetMetricByIdQuery, Met
             metric.ExportValueVND,
             metric.IsEffective,
             metric.ImportedAt,
-            metric.DataSource
+            metric.DataSource,
+            DeserializeAttachments(metric.Attachments)
         );
+    }
+
+    /// <summary>Đọc danh sách tài liệu đính kèm từ cột JSON (rỗng nếu null/hỏng).</summary>
+    private static List<MetricAttachmentDto> DeserializeAttachments(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return new List<MetricAttachmentDto>();
+
+        try
+        {
+            return JsonSerializer.Deserialize<List<MetricAttachmentDto>>(json) ?? new List<MetricAttachmentDto>();
+        }
+        catch (JsonException)
+        {
+            return new List<MetricAttachmentDto>();
+        }
     }
 }
