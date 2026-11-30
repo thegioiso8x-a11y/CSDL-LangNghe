@@ -32,7 +32,11 @@ public class GetSubmissionListQueryHandler : IRequestHandler<GetSubmissionListQu
             .AsNoTracking()
             .Include(x => x.CraftVillage!)
             .ThenInclude(x => x.Region!)
-            .AsQueryable();
+            .AsQueryable()
+            // Phân quyền theo địa bàn (DataScope) tập trung:
+            //  - Tỉnh (2): CraftVillage.Region.ParentId == userRegionId
+            //  - Xã (3): CraftVillage.RegionId == userRegionId (KHÔNG dùng ParentId)
+            .ApplyDataScopeFilter(_currentUser);
 
         if (request.Filter.CraftVillageId.HasValue)
             query = query.Where(x => x.CraftVillageId == request.Filter.CraftVillageId);
@@ -42,18 +46,6 @@ public class GetSubmissionListQueryHandler : IRequestHandler<GetSubmissionListQu
             
         if (!string.IsNullOrEmpty(request.Filter.ReportPeriod))
             query = query.Where(x => x.ReportPeriod == request.Filter.ReportPeriod);
-
-        // Ownership filtering
-        var dataScope = _currentUser.DataScope;
-        var regionId = _currentUser.RegionId;
-        if (dataScope == 2) // Tỉnh
-        {
-            query = query.Where(x => x.CraftVillage!.Region!.ParentId == regionId);
-        }
-        else if (dataScope == 3) // Xã
-        {
-            query = query.Where(x => x.CraftVillage!.RegionId == regionId);
-        }
 
         var totalCount = await query.CountAsync(cancellationToken);
         

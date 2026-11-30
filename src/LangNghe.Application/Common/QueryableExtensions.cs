@@ -100,4 +100,31 @@ public static class QueryableExtensions
 
         return query;
     }
+
+    /// <summary>
+    /// Áp dụng Data Scope cho danh sách Hồ sơ trình duyệt (SubmissionWorkflow).
+    /// Lọc qua CraftVillage:
+    ///  - DataScope == 2 (Tỉnh): CraftVillage.Region.ParentId == userRegionId.
+    ///  - DataScope == 3 (Xã): CraftVillage.RegionId == userRegionId (KHÔNG dùng ParentId).
+    /// </summary>
+    public static IQueryable<SubmissionWorkflow> ApplyDataScopeFilter(
+        this IQueryable<SubmissionWorkflow> query,
+        ICurrentUserService currentUserService)
+    {
+        var dataScope = currentUserService.DataScope;
+        var userRegionId = currentUserService.RegionId;
+
+        if (dataScope == null || dataScope == 1)
+            return query;
+
+        if (dataScope == 2)
+            return query.Where(x => x.CraftVillage != null
+                && x.CraftVillage.Region != null
+                && x.CraftVillage.Region.ParentId == userRegionId);
+
+        if (dataScope == 3)
+            return query.Where(x => x.CraftVillage != null && x.CraftVillage.RegionId == userRegionId);
+
+        return query;
+    }
 }

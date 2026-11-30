@@ -18,11 +18,13 @@ public class GetSubmissionByIdQueryHandler : IRequestHandler<GetSubmissionByIdQu
 {
     private readonly ILangNgheDbContext _context;
     private readonly IMapper _mapper;
+    private readonly ICurrentUserService _currentUser;
 
-    public GetSubmissionByIdQueryHandler(ILangNgheDbContext context, IMapper mapper)
+    public GetSubmissionByIdQueryHandler(ILangNgheDbContext context, IMapper mapper, ICurrentUserService currentUser)
     {
         _context = context;
         _mapper = mapper;
+        _currentUser = currentUser;
     }
 
     public async Task<ApiResponse<SubmissionDto>> Handle(GetSubmissionByIdQuery request, CancellationToken cancellationToken)
@@ -30,10 +32,27 @@ public class GetSubmissionByIdQueryHandler : IRequestHandler<GetSubmissionByIdQu
         var entity = await _context.SubmissionWorkflows
             .AsNoTracking()
             .Include(x => x.CraftVillage)
+                .ThenInclude(x => x!.Region)
             .FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
         if (entity == null)
             throw new NotFoundException("SubmissionWorkflow không tồn tại", request.Id);
+
+        // Kiểm tra phân quyền theo địa bàn (DataScope) — chống IDOR.
+        //  - TW (1): bỏ qua.
+        //  - Tỉnh (2): hồ sơ phải thuộc Xã có Tỉnh mẹ = RegionId của user.
+        //  - Xã (3): hồ sơ phải thuộc đúng Xã = RegionId của user.
+        var dataScope = _currentUser.DataScope;
+        if (dataScope == 2)
+        {
+            if (entity.CraftVillage?.Region?.ParentId != _currentUser.RegionId)
+                throw new ForbiddenException("Bạn không có quyền xem hồ sơ của vùng này.");
+        }
+        else if (dataScope == 3)
+        {
+            if (entity.CraftVillage?.RegionId != _currentUser.RegionId)
+                throw new ForbiddenException("Bạn không có quyền xem hồ sơ của vùng này.");
+        }
 
         var dto = _mapper.Map<SubmissionDto>(entity);
 
