@@ -1,4 +1,4 @@
-# ⚠️ 39 BUG ĐÃ FIX — TRÁNH LẶP LẠI
+# ⚠️ 43 BUG ĐÃ FIX — TRÁNH LẶP LẠI
 
 | # | Bug | Fix |
 |---|---|---|
@@ -41,6 +41,11 @@
 | 37 | Dashboard chặn Tỉnh xem Xã thuộc Tỉnh mình | Cập nhật logic check DataScope trong `GetDashboardMetricsQueryHandler`: DataScope=2 được xem RegionId của Tỉnh mình HOẶC các Xã/Phường trực thuộc (kiểm tra qua `ParentId`); DataScope=3 chỉ xem đúng Xã của mình. |
 | 38 | Tỉnh không thể Publish hồ sơ | Nới lỏng Policy `VillagePublish` (RequireAssertion: permission HOẶC dataScope 1/2) + Handler cho phép DataScope 1/2 và thêm validate `ValidateVillageAccessAsync` (chỉ publish tỉnh mình). |
 | 39 | Lỗi UI khoảng cách nút "Sao chép kì trước" / "Thêm mới" | Thêm `style={{ marginRight: 8 }}` cho nút "Sao chép kỳ trước" trong `List.tsx`. |
+| 40 | RBAC thiếu: `ProductsController`/`ArtisansController` không có `[Authorize]`, 4 action đọc của `VillagesController` không có policy | Thêm `[Authorize]` class-level cho Products/Artisans; gắn `[Authorize(Policy = "VillageRead")]` cho các action đọc làng nghề. |
+| 41 | IDOR theo địa bàn: Product/Artisan/PeriodicMetric chỉ kiểm tra làng nghề hiện tại, không kiểm tra làng đích khi đổi `CraftVillageId` | Dùng thống nhất `IVillageOwnershipService.ValidateVillageAccessAsync` cho cả nguồn và đích (`UpdateMetricCommand`/`UpdateProductCommand`/`UpdateArtisanCommand`); khi đổi làng nghề thì tính lại `CommuneId`/`ProvinceId`; bỏ alias `ValidateMetricAccessAsync`. |
+| 42 | B4: call-site `NotFoundException` truyền message vào ctor `(name, key)` gây sai/lặp nội dung | Thêm ctor `NotFoundException(string message)` và chuẩn hóa call-site theo đúng `(name, key)` hoặc message đã format sẵn. |
+| 43 | B5 + Schema: dead code trong `VillageOwnershipService`; `CCI_Fact_Village` sai cú pháp trong `CSDL_LangNghe_Schema_Latest.sql` | Xóa nhánh `myProvince == null` bất khả đạt và `ThenInclude(r => r.Parent)` không dùng; sửa script thành `CREATE NONCLUSTERED COLUMNSTORE INDEX [CCI_Fact_Village] ON ...` (SQL Server 2022). |
+
 ## Nguyên tắc rút ra
 
 1. **KHÔNG share collection** giữa 2 navigation property → EF sinh shadow FK.

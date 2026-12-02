@@ -1,12 +1,17 @@
 # TỔNG HỢP DỰ ÁN CƠ SỞ DỮ LIỆU LÀNG NGHỀ
 
-✅ **TRẠNG THÁI: VERIFIED PASS (2026-11-23)**
+✅ **TRẠNG THÁI: VERIFIED PASS (2026-12-02, commit `99f420a`)**
 - **Backend Build:** 0 Warning, 0 Error.
-- **Frontend Build:** 0 Error (tsc + vite).
+- **Frontend Build:** 0 Error (tsc + vite) — React 19, Ant Design 6, MapLibre GL 6, Oxlint.
 - **Database:** 31 bảng, 5 roles, 14 permissions. Đầy đủ 3 template Import (FULL/MINIMAL/MONTHLY).
 - **Tính năng:** Đã hoàn thiện 100% (Auth, Danh mục, Village, Metric, Workflow, Import, Dashboard, Audit, User, Notification, GIS).
+- **Bảo mật:** Đã vá IDOR/RBAC cho Villages, Products, Artisans, PeriodicMetrics (thống nhất `IVillageOwnershipService.ValidateVillageAccessAsync`).
 - Handoff chi tiết: Bắt đầu đọc từ `docs/handoff.md`.
-- 36 bugs đã fix: Xem `docs/handoff/05-bugs-fixed.md`.
+- 43 bugs đã fix: Xem `docs/handoff/05-bugs-fixed.md`.
+
+> ⚠️ **Deploy:** chạy các script trong `docs/migrations/` trên DB hiện hữu trước khi deploy API — bắt buộc `docs/migrations/20261202_grant_village_read_viewers.sql` (cấp `VILLAGE.READ` cho `VIEWER_TW`/`VIEWER_TINH`, nếu không tài khoản chỉ-xem sẽ bị 403).
+
+> **Frontend API danh mục:** đã tách `frontend/src/api/categories.ts` thành 6 module trong `frontend/src/api/categories/` (classifications, exportCategories, industryGroups, outputUnits, regions, villageTypes).
 
 ---
 

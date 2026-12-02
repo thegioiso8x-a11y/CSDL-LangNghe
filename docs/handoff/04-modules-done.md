@@ -158,10 +158,10 @@ Route `/api/v1/periodic-metrics` (**chú ý Id là `long`**):
 - Status: 0 Draft → 1 PendingProvince → 2 ApprovedProvince → 3 Published / 9 Rejected
 ### ✅ Frontend (Đợt 10 hoàn tất)
 
-Stack: React 18 + TypeScript strict + Vite + AntD 5 + TanStack Query v5 + RHF/Zod + Zustand + Recharts + dayjs
+Stack: React 19 + TypeScript strict + Vite 8 + Ant Design 6 + MapLibre GL 6 + TanStack Query v5 + RHF/Zod + Zustand + Recharts + dayjs + Oxlint
 
 Cấu trúc `frontend/src/`:
-- `api/` — axios instance + 11 API modules (auth, villages, products, artisans, periodicMetrics, workflow, imports, dashboard, auditLogs + shared)
+- `api/` — axios instance + API modules (auth, villages, products, artisans, periodicMetrics, workflow, imports, dashboard, auditLogs + shared); danh mục tách thành 6 module trong `api/categories/` (file phẳng `api/categories.ts` đã xóa)
 - `components/layout/` — MainLayout (Sider + Header + Dropdown user), ProtectedRoute
 - `components/common/` — DataTable, DeleteConfirm, PermissionGate
 - `contexts/AuthContext.tsx` — user + token + hasPermission/hasRole/isDataScope

@@ -1,11 +1,19 @@
 # HANDOFF — CSDL LÀNG NGHỀ VIỆT NAM
 
-**Cập nhật:** 23/11/2026 | **Trạng thái:** ✅ **VERIFIED PASS** (Backend + Frontend + DB + GIS)
+**Cập nhật:** 02/12/2026 (commit `99f420a`) | **Trạng thái:** ✅ **VERIFIED PASS** (Backend + Frontend + DB + GIS)
 
-> **Kết quả Verify (2026-11-23):**
+> **Kết quả Verify (2026-12-02):**
 > - Backend Build: `0 Warning(s)`, `0 Error(s)`.
 > - Frontend (tsc + vite build): `0 Error`.
 > - Database: 31 bảng, 3 template (V1_FULL 47 cột, V1_MINIMAL 11 cột, MONTHLY 7 cột), 5 roles, 14 permissions. Admin DataScope=1 hoạt động tốt.
+>
+> **Đã hoàn thành (vá bảo mật + dọn code):**
+> - Vá IDOR/RBAC cho Villages, Products, Artisans, PeriodicMetrics — thống nhất dùng `IVillageOwnershipService.ValidateVillageAccessAsync` (kiểm tra cả làng hiện tại và làng đích khi đổi địa bàn/`CraftVillageId`); bỏ alias `ValidateMetricAccessAsync`.
+> - Sửa B4 (`NotFoundException`) và B5 (dead code `VillageOwnershipService`).
+> - Sửa lỗi cú pháp `CCI_Fact_Village` trong `SQL/CSDL_LangNghe_Schema_Latest.sql`.
+> - Tách `frontend/src/api/categories.ts` thành 6 module trong `frontend/src/api/categories/`.
+
+> ⚠️ **CẢNH BÁO DEPLOY — BẮT BUỘC:** chạy `docs/migrations/20261202_grant_village_read_viewers.sql` trên DB hiện hữu **trước hoặc cùng lúc** khi deploy API. Script cấp `VILLAGE.READ` cho `VIEWER_TW`/`VIEWER_TINH`; nếu deploy code trước, tài khoản chỉ-xem sẽ nhận **403** ở các API đọc làng nghề.
 
 Đọc theo thứ tự nếu là AI session mới:
 

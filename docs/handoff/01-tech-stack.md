@@ -29,5 +29,7 @@
 ## Connection string (dev)
 Server=***REDACTED_DB_HOST***,1433;Database=CSDL_LangNghe;User Id=sa;Password=***REDACTED_SQL_PWD***;TrustServerCertificate=True;MultipleActiveResultSets=True
 
-## Frontend (chưa làm)
-React 18 + TS (strict) + Vite + AntD 5 + TanStack Query + RHF/Zod + Recharts + Zustand
+## Frontend
+React 19 + TS (strict) + Vite 8 + Ant Design 6 + MapLibre GL 6 + TanStack Query v5 + RHF/Zod + Recharts + Zustand + Oxlint
+
+- API danh mục tách thành 6 module trong `frontend/src/api/categories/` (classifications, exportCategories, industryGroups, outputUnits, regions, villageTypes); file phẳng `api/categories.ts` đã xóa.

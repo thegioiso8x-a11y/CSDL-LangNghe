@@ -5,10 +5,10 @@ CMS nội bộ quản lý làng nghề VN cho Bộ NN&PTNT.
 **3 cấp user:** TW (Bộ) — Tỉnh (Sở) — Xã. KHÔNG có Huyện.
 
 ## Stack
-.NET 10 + EF Core 10 + MediatR + SQL Server 2022 + React 18 (frontend đã hoàn thiện 100%).
+.NET 10 + EF Core 10 + MediatR + SQL Server 2022 + React 19 (frontend đã hoàn thiện 100%).
 
 ## Đã xong (HOÀN THIỆN 100% — Backend + Frontend + GIS)
-- Database 30 bảng
+- Database 31 bảng
 - Auth (JWT + Refresh Token + Captcha + Lockout)
 - 6 Danh mục CRUD (VillageType, IndustryGroup, OutputUnit, ExportCategory, Classification, Region)
 - Làng nghề CRUD + Ownership check + **Thẻ KPI thống kê (thay đổi theo bộ lọc)**
@@ -20,7 +20,8 @@ CMS nội bộ quản lý làng nghề VN cho Bộ NN&PTNT.
 - Audit log + User Management + Hangfire + Notification in-app
 - Bản đồ số (GIS): Bản đồ làng nghề, Geocode tự động, Batch geocode job.
 - **Frontend (Đợt 10) hoàn tất 100%**: 15+ module pages + **Landing Page** (route `/` public, có nút đăng nhập) + MainLayout + Auth + tất cả CRUD/Dashboard/Import/Audit/User/Notification/GIS.
-- **Đợt 12 (mới):** Đính kèm tài liệu khi gửi hồ sơ trình duyệt (PDF/DOC/XLS, ≤20MB, lưu JSON cột `Attachments` của `Fact_SubmissionWorkflow`) + hiển thị file ở trang Detail; **Mở quyền Publish cho Tỉnh (DataScope=2)** kèm validate chỉ publish tỉnh mình; hiển thị đầy đủ **47 chỉ tiêu** trong hồ sơ trình duyệt; nút "Gửi trình duyệt" ở danh sách Chỉ tiêu định kỳ (chỉ hiện khi Draft/Rejected); fix Dashboard DataScope cho Tỉnh xem Xã thuộc tỉnh mình.
+- **Đợt 13 (mới):** Vá bảo mật IDOR/RBAC (Villages, Products, Artisans, PeriodicMetrics — dùng chung `IVillageOwnershipService.ValidateVillageAccessAsync`), sửa B4/B5, fix cú pháp `CCI_Fact_Village`, tách `api/categories.ts` thành 6 module trong `frontend/src/api/categories/`. ⚠️ Deploy phải chạy `docs/migrations/20261202_grant_village_read_viewers.sql`.
+- **Đợt 12:** Đính kèm tài liệu khi gửi hồ sơ trình duyệt (PDF/DOC/XLS, ≤20MB, lưu JSON cột `Attachments` của `Fact_SubmissionWorkflow`) + hiển thị file ở trang Detail; **Mở quyền Publish cho Tỉnh (DataScope=2)** kèm validate chỉ publish tỉnh mình; hiển thị đầy đủ **47 chỉ tiêu** trong hồ sơ trình duyệt; nút "Gửi trình duyệt" ở danh sách Chỉ tiêu định kỳ (chỉ hiện khi Draft/Rejected); fix Dashboard DataScope cho Tỉnh xem Xã thuộc tỉnh mình.
 
 ## Đang làm tiếp
 - (Không còn hạng mục lớn dang dở — chờ yêu cầu mới)
