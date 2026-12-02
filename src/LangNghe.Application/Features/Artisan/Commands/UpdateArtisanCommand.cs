@@ -29,7 +29,7 @@ public class UpdateArtisanCommandHandler : IRequestHandler<UpdateArtisanCommand,
             .FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
         if (entity == null)
-            throw new NotFoundException("Không tìm thấy nghệ nhân", request.Id);
+            throw new NotFoundException($"Không tìm thấy nghệ nhân với định danh ({request.Id}).");
 
         await _ownershipService.ValidateVillageAccessAsync(entity.CraftVillageId, cancellationToken);
         if (request.Dto.CraftVillageId != entity.CraftVillageId)
@@ -37,7 +37,7 @@ public class UpdateArtisanCommandHandler : IRequestHandler<UpdateArtisanCommand,
 
         var villageExists = await _context.CraftVillages.AnyAsync(x => x.Id == request.Dto.CraftVillageId, cancellationToken);
         if (!villageExists)
-            throw new NotFoundException("Không tìm thấy làng nghề", request.Dto.CraftVillageId);
+            throw new NotFoundException($"Không tìm thấy làng nghề với định danh ({request.Dto.CraftVillageId}).");
 
         entity.CraftVillageId = request.Dto.CraftVillageId;
         entity.FullName = request.Dto.FullName;

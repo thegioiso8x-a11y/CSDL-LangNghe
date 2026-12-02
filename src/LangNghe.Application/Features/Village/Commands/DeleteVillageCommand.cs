@@ -10,10 +10,12 @@ public record DeleteVillageCommand(int Id) : IRequest<bool>;
 public class DeleteVillageCommandHandler : IRequestHandler<DeleteVillageCommand, bool>
 {
     private readonly ILangNgheDbContext _context;
+    private readonly IVillageOwnershipService _ownershipService;
 
-    public DeleteVillageCommandHandler(ILangNgheDbContext context)
+    public DeleteVillageCommandHandler(ILangNgheDbContext context, IVillageOwnershipService ownershipService)
     {
         _context = context;
+        _ownershipService = ownershipService;
     }
 
     public async Task<bool> Handle(DeleteVillageCommand request, CancellationToken cancellationToken)
@@ -25,6 +27,8 @@ public class DeleteVillageCommandHandler : IRequestHandler<DeleteVillageCommand,
         {
             throw new NotFoundException("CraftVillage", request.Id);
         }
+
+        await _ownershipService.ValidateVillageAccessAsync(entity.Id, cancellationToken);
 
         var productsCount = await _context.Products.CountAsync(p => p.CraftVillageId == request.Id, cancellationToken);
         var artisansCount = await _context.Artisans.CountAsync(a => a.CraftVillageId == request.Id, cancellationToken);

@@ -1428,7 +1428,7 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Regions_Parent' AND o
     CREATE NONCLUSTERED INDEX [IX_Regions_Parent] ON [dbo].[Dim_Regions] ([ParentId], [LevelType], [IsActive]) INCLUDE ([RegionCode], [Name]);
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'CCI_Fact_Village' AND object_id = OBJECT_ID(N'[dbo].[Fact_Village_PeriodicMetrics]'))
-    CREATE NONCLUSTERED INDEX [CCI_Fact_Village] ON [dbo].[Fact_Village_PeriodicMetrics] () INCLUDE ([ProvinceId], [CommuneId], [CraftVillageId], [ReportPeriod], [PeriodType], [Revenue], [TotalLabor], [HouseholdCount], [EnterpriseCount], [ExportRate], [TrainedLaborRate], [DigitalLevel], [AvgIncome]);
+    CREATE NONCLUSTERED COLUMNSTORE INDEX [CCI_Fact_Village] ON [dbo].[Fact_Village_PeriodicMetrics] ([ProvinceId], [CommuneId], [CraftVillageId], [ReportPeriod], [PeriodType], [Revenue], [TotalLabor], [HouseholdCount], [EnterpriseCount], [ExportRate], [TrainedLaborRate], [DigitalLevel], [AvgIncome]);
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Fact_Commune_Period' AND object_id = OBJECT_ID(N'[dbo].[Fact_Village_PeriodicMetrics]'))
     CREATE NONCLUSTERED INDEX [IX_Fact_Commune_Period] ON [dbo].[Fact_Village_PeriodicMetrics] ([CommuneId], [ReportPeriod], [PeriodType]) INCLUDE ([Revenue], [TotalLabor], [HouseholdCount]);

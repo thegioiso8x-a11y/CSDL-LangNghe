@@ -37,7 +37,7 @@ public class CopyPreviousMetricCommandHandler : IRequestHandler<CopyPreviousMetr
             .FirstOrDefaultAsync(x => x.Id == request.CraftVillageId, cancellationToken);
             
         if (village == null)
-            throw new NotFoundException("Làng nghề không tồn tại", request.CraftVillageId);
+            throw new NotFoundException($"Không tìm thấy làng nghề với định danh ({request.CraftVillageId}).");
 
         var exists = await _context.VillagePeriodicMetrics.AnyAsync(
             m => m.CraftVillageId == request.CraftVillageId 

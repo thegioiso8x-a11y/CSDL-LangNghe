@@ -27,7 +27,7 @@ public class DeleteArtisanCommandHandler : IRequestHandler<DeleteArtisanCommand,
             .FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
         if (entity == null)
-            throw new NotFoundException("Không tìm thấy nghệ nhân", request.Id);
+            throw new NotFoundException($"Không tìm thấy nghệ nhân với định danh ({request.Id}).");
 
         await _ownershipService.ValidateVillageAccessAsync(entity.CraftVillageId, cancellationToken);
 

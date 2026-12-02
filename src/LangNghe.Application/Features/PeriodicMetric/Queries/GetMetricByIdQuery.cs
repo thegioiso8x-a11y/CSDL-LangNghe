@@ -37,7 +37,7 @@ public class GetMetricByIdQueryHandler : IRequestHandler<GetMetricByIdQuery, Met
             .FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
         if (metric == null)
-            throw new NotFoundException("Không tìm thấy chỉ tiêu kỳ báo cáo", request.Id);
+            throw new NotFoundException($"Không tìm thấy chỉ tiêu định kỳ với định danh ({request.Id}).");
 
         return new MetricDto(
             metric.Id,

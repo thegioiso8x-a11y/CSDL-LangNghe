@@ -29,7 +29,7 @@ public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommand,
             .FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
         if (entity == null)
-            throw new NotFoundException("Không tìm thấy sản phẩm", request.Id);
+            throw new NotFoundException($"Không tìm thấy sản phẩm với định danh ({request.Id}).");
 
         await _ownershipService.ValidateVillageAccessAsync(entity.CraftVillageId, cancellationToken);
         if (request.Dto.CraftVillageId != entity.CraftVillageId)
@@ -37,7 +37,7 @@ public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommand,
 
         var villageExists = await _context.CraftVillages.AnyAsync(x => x.Id == request.Dto.CraftVillageId, cancellationToken);
         if (!villageExists)
-            throw new NotFoundException("Không tìm thấy làng nghề", request.Dto.CraftVillageId);
+            throw new NotFoundException($"Không tìm thấy làng nghề với định danh ({request.Dto.CraftVillageId}).");
 
         if (!string.IsNullOrWhiteSpace(request.Dto.ProductCode))
         {

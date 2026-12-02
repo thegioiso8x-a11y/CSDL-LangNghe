@@ -36,7 +36,7 @@ public class GetSubmissionByIdQueryHandler : IRequestHandler<GetSubmissionByIdQu
             .FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
         if (entity == null)
-            throw new NotFoundException("SubmissionWorkflow không tồn tại", request.Id);
+            throw new NotFoundException($"Không tìm thấy hồ sơ trình duyệt với định danh ({request.Id}).");
 
         // Kiểm tra phân quyền theo địa bàn (DataScope) — chống IDOR.
         //  - TW (1): bỏ qua.

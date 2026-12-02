@@ -28,7 +28,7 @@ public class DeleteProductCommandHandler : IRequestHandler<DeleteProductCommand,
             .FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
         if (entity == null)
-            throw new NotFoundException("Không tìm thấy sản phẩm", request.Id);
+            throw new NotFoundException($"Không tìm thấy sản phẩm với định danh ({request.Id}).");
 
         await _ownershipService.ValidateVillageAccessAsync(entity.CraftVillageId, cancellationToken);
 
