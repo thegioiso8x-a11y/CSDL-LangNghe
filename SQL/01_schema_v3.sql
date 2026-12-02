@@ -819,6 +819,11 @@ BEGIN
     INSERT INTO Sys_RolePermissions (RoleId, PermissionId)
     SELECT r.Id, p.Id FROM Sys_Roles r CROSS JOIN Sys_Permissions p
     WHERE r.Code = 'XA_CB' AND p.Code IN ('VILLAGE.READ','VILLAGE.CREATE','VILLAGE.UPDATE','IMPORT.UPLOAD','REPORT.VIEW','REPORT.EXPORT');
+
+    -- Vai trò chỉ xem: cho phép đọc làng nghề (bắt buộc cho policy VillageRead).
+    INSERT INTO Sys_RolePermissions (RoleId, PermissionId)
+    SELECT r.Id, p.Id FROM Sys_Roles r CROSS JOIN Sys_Permissions p
+    WHERE r.Code IN ('VIEWER_TW','VIEWER_TINH') AND p.Code = 'VILLAGE.READ';
 END
 GO
 

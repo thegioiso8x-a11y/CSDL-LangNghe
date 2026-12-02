@@ -13,10 +13,12 @@ public record CreateArtisanCommand(CreateArtisanDto Dto) : IRequest<int>;
 public class CreateArtisanCommandHandler : IRequestHandler<CreateArtisanCommand, int>
 {
     private readonly ILangNgheDbContext _context;
+    private readonly IVillageOwnershipService _ownershipService;
 
-    public CreateArtisanCommandHandler(ILangNgheDbContext context)
+    public CreateArtisanCommandHandler(ILangNgheDbContext context, IVillageOwnershipService ownershipService)
     {
         _context = context;
+        _ownershipService = ownershipService;
     }
 
     public async Task<int> Handle(CreateArtisanCommand request, CancellationToken cancellationToken)
@@ -24,6 +26,8 @@ public class CreateArtisanCommandHandler : IRequestHandler<CreateArtisanCommand,
         var villageExists = await _context.CraftVillages.AnyAsync(x => x.Id == request.Dto.CraftVillageId, cancellationToken);
         if (!villageExists)
             throw new NotFoundException("Không tìm thấy làng nghề", request.Dto.CraftVillageId);
+
+        await _ownershipService.ValidateVillageAccessAsync(request.Dto.CraftVillageId, cancellationToken);
 
         var entity = new Domain.Entities.Artisan
         {

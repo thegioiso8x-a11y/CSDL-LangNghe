@@ -14,10 +14,12 @@ public record UpdateProductCommand(int Id, UpdateProductDto Dto) : IRequest<bool
 public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommand, bool>
 {
     private readonly ILangNgheDbContext _context;
+    private readonly IVillageOwnershipService _ownershipService;
 
-    public UpdateProductCommandHandler(ILangNgheDbContext context)
+    public UpdateProductCommandHandler(ILangNgheDbContext context, IVillageOwnershipService ownershipService)
     {
         _context = context;
+        _ownershipService = ownershipService;
     }
 
     public async Task<bool> Handle(UpdateProductCommand request, CancellationToken cancellationToken)
@@ -28,6 +30,10 @@ public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommand,
 
         if (entity == null)
             throw new NotFoundException("Không tìm thấy sản phẩm", request.Id);
+
+        await _ownershipService.ValidateVillageAccessAsync(entity.CraftVillageId, cancellationToken);
+        if (request.Dto.CraftVillageId != entity.CraftVillageId)
+            await _ownershipService.ValidateVillageAccessAsync(request.Dto.CraftVillageId, cancellationToken);
 
         var villageExists = await _context.CraftVillages.AnyAsync(x => x.Id == request.Dto.CraftVillageId, cancellationToken);
         if (!villageExists)
