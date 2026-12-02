@@ -11,7 +11,7 @@ import {
   createOutputUnit,
   updateOutputUnit,
   deleteOutputUnit,
-} from '../../api/categories'
+} from '../../api/categories/outputUnits'
 import type {
   OutputUnitDto,
   OutputUnitFilter,

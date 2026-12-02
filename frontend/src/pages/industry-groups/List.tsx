@@ -11,7 +11,7 @@ import {
   createIndustryGroup,
   updateIndustryGroup,
   deleteIndustryGroup,
-} from '../../api/categories'
+} from '../../api/categories/industryGroups'
 import type {
   IndustryGroupDto,
   IndustryGroupFilter,

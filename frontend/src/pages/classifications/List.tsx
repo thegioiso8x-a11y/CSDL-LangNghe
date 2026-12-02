@@ -11,7 +11,7 @@ import {
   createClassification,
   updateClassification,
   deleteClassification,
-} from '../../api/categories'
+} from '../../api/categories/classifications'
 import type {
   ClassificationDto,
   ClassificationFilter,

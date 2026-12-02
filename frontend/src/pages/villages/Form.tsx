@@ -26,12 +26,10 @@ import {
   updateVillage,
   geocodeAddress,
 } from '../../api/villages'
-import {
-  getRegionTree,
-  getVillageTypes,
-  getIndustryGroups,
-  getClassifications,
-} from '../../api/categories'
+import { getRegionTree } from '../../api/categories/regions'
+import { getVillageTypes } from '../../api/categories/villageTypes'
+import { getIndustryGroups } from '../../api/categories/industryGroups'
+import { getClassifications } from '../../api/categories/classifications'
 import type {
   CreateVillageDto,
   UpdateVillageDto,

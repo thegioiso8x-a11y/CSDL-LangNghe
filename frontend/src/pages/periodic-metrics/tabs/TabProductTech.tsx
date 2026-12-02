@@ -2,7 +2,7 @@ import React from 'react'
 import { Form, Switch, Select, InputNumber, Row, Col } from 'antd'
 import type { FormInstance } from 'antd'
 import { useQuery } from '@tanstack/react-query'
-import { getExportCategories } from '../../../api/categories'
+import { getExportCategories } from '../../../api/categories/exportCategories'
 
 interface TabProductTechProps {
   form: FormInstance

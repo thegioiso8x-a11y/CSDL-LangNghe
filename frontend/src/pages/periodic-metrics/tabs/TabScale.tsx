@@ -2,7 +2,7 @@ import React from 'react'
 import { Form, InputNumber, Select, Row, Col } from 'antd'
 import type { FormInstance } from 'antd'
 import { useQuery } from '@tanstack/react-query'
-import { getOutputUnits } from '../../../api/categories'
+import { getOutputUnits } from '../../../api/categories/outputUnits'
 
 interface TabScaleProps {
   form: FormInstance

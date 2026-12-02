@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react'
 import { Form, Input, Modal, Radio, Select, Space, Switch } from 'antd'
 import { useQuery } from '@tanstack/react-query'
-import { getRegionTree } from '../../api/categories'
+import { getRegionTree } from '../../api/categories/regions'
 import { getRoles } from '../../api/users'
 import type { RegionTreeDto } from '../../types/categories'
 import type { CreateUserDto, RoleDto, UpdateUserDto, UserDto } from '../../types/entities'
