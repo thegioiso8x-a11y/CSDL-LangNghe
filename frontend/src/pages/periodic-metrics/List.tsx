@@ -28,7 +28,7 @@ import { getPeriodicMetrics, deletePeriodicMetric } from '../../api/periodicMetr
 import { submitWorkflow } from '../../api/workflow'
 import { getApiErrorMessage } from '../../hooks/useApiError'
 import { getVillages } from '../../api/villages'
-import { getRegionTree } from '../../api/categories'
+import { getRegionTree } from '../../api/categories/regions'
 import { useList, useDelete } from '../../hooks/useCRUD'
 import { useAuth } from '../../contexts/AuthContext'
 import { DataTable } from '../../components/common/DataTable'

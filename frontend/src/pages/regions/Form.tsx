@@ -1,7 +1,7 @@
 import React from 'react'
 import { Modal, Form, Input, InputNumber, Switch, Select } from 'antd'
 import { useQuery } from '@tanstack/react-query'
-import { getRegionTree } from '../../api/categories'
+import { getRegionTree } from '../../api/categories/regions'
 import type {
   RegionDto,
   CreateRegionDto,

@@ -31,7 +31,7 @@ public class GetProductByIdQueryHandler : IRequestHandler<GetProductByIdQuery, P
             .FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
         if (product == null)
-            throw new NotFoundException("Không tìm thấy sản phẩm", request.Id);
+            throw new NotFoundException($"Không tìm thấy sản phẩm với định danh ({request.Id}).");
 
         return new ProductDto(
             product.Id,

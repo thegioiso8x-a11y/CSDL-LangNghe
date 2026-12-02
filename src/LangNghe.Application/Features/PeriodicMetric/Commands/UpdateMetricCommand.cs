@@ -28,7 +28,7 @@ public class UpdateMetricCommandHandler : IRequestHandler<UpdateMetricCommand, b
             .FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
             
         if (entity == null)
-            throw new NotFoundException("Không tìm thấy chỉ tiêu định kỳ", request.Id);
+            throw new NotFoundException($"Không tìm thấy chỉ tiêu định kỳ với định danh ({request.Id}).");
             
         await _ownershipService.ValidateMetricAccessAsync(entity.CraftVillageId, cancellationToken);
             

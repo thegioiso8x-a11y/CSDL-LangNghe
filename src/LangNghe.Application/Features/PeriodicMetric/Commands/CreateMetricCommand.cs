@@ -32,7 +32,7 @@ public class CreateMetricCommandHandler : IRequestHandler<CreateMetricCommand, l
             .FirstOrDefaultAsync(x => x.Id == request.Dto.CraftVillageId, cancellationToken);
             
         if (village == null)
-            throw new NotFoundException("Không tìm thấy làng nghề", request.Dto.CraftVillageId);
+            throw new NotFoundException($"Không tìm thấy làng nghề với định danh ({request.Dto.CraftVillageId}).");
             
         await _ownershipService.ValidateMetricAccessAsync(request.Dto.CraftVillageId, cancellationToken);
             

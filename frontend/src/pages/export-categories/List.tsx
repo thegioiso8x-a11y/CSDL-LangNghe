@@ -11,7 +11,7 @@ import {
   createExportCategory,
   updateExportCategory,
   deleteExportCategory,
-} from '../../api/categories'
+} from '../../api/categories/exportCategories'
 import type {
   ExportCategoryDto,
   ExportCategoryFilter,

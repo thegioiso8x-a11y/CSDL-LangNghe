@@ -64,9 +64,6 @@ public class VillageOwnershipService : IVillageOwnershipService
             var myProvince = await _context.Regions.AsNoTracking()
                 .FirstOrDefaultAsync(r => r.Id == myCommune.ParentId, ct)
                 ?? throw new BusinessException("Tỉnh không tồn tại");
-                
-            if (myProvince == null)
-                throw new BusinessException("Tỉnh không tồn tại");
 
             if (myProvince.RegionCode != provinceCodeInVillage)
                 throw new BusinessException($"2 số đầu mã LN phải khớp mã tỉnh ({myProvince.RegionCode})");
@@ -83,11 +80,10 @@ public class VillageOwnershipService : IVillageOwnershipService
         var village = await _context.CraftVillages
             .AsNoTracking()
             .Include(v => v.Region)
-            .ThenInclude(r => r.Parent)
             .FirstOrDefaultAsync(v => v.Id == craftVillageId, ct);
 
         if (village == null)
-            throw new NotFoundException("Làng nghề không tồn tại", craftVillageId);
+            throw new NotFoundException("CraftVillage", craftVillageId);
 
         if (dataScope == 2) // Tỉnh
         {

@@ -14,17 +14,21 @@ public record CreateProductCommand(CreateProductDto Dto) : IRequest<int>;
 public class CreateProductCommandHandler : IRequestHandler<CreateProductCommand, int>
 {
     private readonly ILangNgheDbContext _context;
+    private readonly IVillageOwnershipService _ownershipService;
 
-    public CreateProductCommandHandler(ILangNgheDbContext context)
+    public CreateProductCommandHandler(ILangNgheDbContext context, IVillageOwnershipService ownershipService)
     {
         _context = context;
+        _ownershipService = ownershipService;
     }
 
     public async Task<int> Handle(CreateProductCommand request, CancellationToken cancellationToken)
     {
         var villageExists = await _context.CraftVillages.AnyAsync(x => x.Id == request.Dto.CraftVillageId, cancellationToken);
         if (!villageExists)
-            throw new NotFoundException("Không tìm thấy làng nghề", request.Dto.CraftVillageId);
+            throw new NotFoundException($"Không tìm thấy làng nghề với định danh ({request.Dto.CraftVillageId}).");
+
+        await _ownershipService.ValidateVillageAccessAsync(request.Dto.CraftVillageId, cancellationToken);
 
         if (!string.IsNullOrWhiteSpace(request.Dto.ProductCode))
         {

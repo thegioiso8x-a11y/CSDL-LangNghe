@@ -28,7 +28,7 @@ public class SubmitDraftCommandHandler : IRequestHandler<SubmitDraftCommand, Api
             .FirstOrDefaultAsync(x => x.Id == request.Id && x.CreatedByUserId == _currentUser.UserId, cancellationToken);
 
         if (draft == null)
-            throw new NotFoundException("VillageDraft không tồn tại hoặc không thuộc quyền sở hữu", request.Id);
+            throw new NotFoundException($"Không tìm thấy bản nháp hoặc bạn không có quyền sở hữu ({request.Id}).");
 
         draft.DraftStatus = 1; // Submitted status for draft
         draft.SubmittedAt = System.DateTime.UtcNow;

@@ -43,7 +43,7 @@ public class PublishWorkflowCommandHandler : IRequestHandler<PublishWorkflowComm
             .FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
         if (workflow == null)
-            throw new NotFoundException("SubmissionWorkflow không tồn tại", request.Id);
+            throw new NotFoundException($"Không tìm thấy hồ sơ trình duyệt với định danh ({request.Id}).");
 
         if (workflow.CurrentStatus != 2)
             throw new BusinessException("Chỉ có thể công bố khi trạng thái là ApprovedProvince (2).");

@@ -30,7 +30,7 @@ public class GetDraftByIdQueryHandler : IRequestHandler<GetDraftByIdQuery, ApiRe
             .FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
         if (entity == null)
-            throw new NotFoundException("VillageDraft không tồn tại", request.Id);
+            throw new NotFoundException($"Không tìm thấy bản nháp với định danh ({request.Id}).");
 
         return ApiResponse<DraftDto>.Ok(_mapper.Map<DraftDto>(entity));
     }

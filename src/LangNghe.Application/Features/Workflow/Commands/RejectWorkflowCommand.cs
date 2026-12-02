@@ -41,7 +41,7 @@ public class RejectWorkflowCommandHandler : IRequestHandler<RejectWorkflowComman
             .FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
         if (workflow == null)
-            throw new NotFoundException("SubmissionWorkflow không tồn tại", request.Id);
+            throw new NotFoundException($"Không tìm thấy hồ sơ trình duyệt với định danh ({request.Id}).");
 
         if (workflow.CurrentStatus != 1)
             throw new BusinessException("Chỉ có thể từ chối khi trạng thái là PendingProvince (1).");

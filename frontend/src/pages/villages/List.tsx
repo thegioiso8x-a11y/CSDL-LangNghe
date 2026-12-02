@@ -49,11 +49,9 @@ import {
   exportVillagesDetailed,
   exportVillagesSummaryTraditional,
 } from '../../api/villages'
-import {
-  getRegionTree,
-  getVillageTypes,
-  getIndustryGroups,
-} from '../../api/categories'
+import { getRegionTree } from '../../api/categories/regions'
+import { getVillageTypes } from '../../api/categories/villageTypes'
+import { getIndustryGroups } from '../../api/categories/industryGroups'
 import type {
   VillageListDto,
   VillageFilterDto,

@@ -13,11 +13,16 @@ public class UpdateVillageCommandHandler : IRequestHandler<UpdateVillageCommand,
 {
     private readonly ILangNgheDbContext _context;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IVillageOwnershipService _ownershipService;
 
-    public UpdateVillageCommandHandler(ILangNgheDbContext context, ICurrentUserService currentUserService)
+    public UpdateVillageCommandHandler(
+        ILangNgheDbContext context,
+        ICurrentUserService currentUserService,
+        IVillageOwnershipService ownershipService)
     {
         _context = context;
         _currentUserService = currentUserService;
+        _ownershipService = ownershipService;
     }
 
     public async Task<bool> Handle(UpdateVillageCommand request, CancellationToken cancellationToken)
@@ -32,6 +37,15 @@ public class UpdateVillageCommandHandler : IRequestHandler<UpdateVillageCommand,
         if (entity == null)
         {
             throw new NotFoundException("CraftVillage", request.Id);
+        }
+
+        // Kiểm tra quyền trên làng nghề hiện tại.
+        await _ownershipService.ValidateVillageAccessAsync(entity.Id, cancellationToken);
+
+        // Nếu đổi địa bàn hoặc mã làng nghề, kiểm tra thêm quyền trên địa bàn đích.
+        if (dto.RegionId != entity.RegionId || !string.Equals(dto.VillageCode, entity.VillageCode, StringComparison.Ordinal))
+        {
+            await _ownershipService.ValidateCreateAsync(dto.RegionId, dto.VillageCode, cancellationToken);
         }
 
         // 2. Optimistic lock check

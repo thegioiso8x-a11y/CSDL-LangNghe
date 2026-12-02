@@ -10,4 +10,13 @@ public class NotFoundException : Exception
         : base($"Không tìm thấy {name} với định danh ({key}).")
     {
     }
+
+    /// <summary>
+    /// Khởi tạo với thông điệp tùy chỉnh đã định dạng sẵn (dùng cho các trường hợp
+    /// cần diễn đạt thêm điều kiện, ví dụ "hoặc không thuộc quyền sở hữu").
+    /// </summary>
+    public NotFoundException(string message)
+        : base(message)
+    {
+    }
 }

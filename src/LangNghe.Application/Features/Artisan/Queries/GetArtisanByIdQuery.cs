@@ -31,7 +31,7 @@ public class GetArtisanByIdQueryHandler : IRequestHandler<GetArtisanByIdQuery, A
             .FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
         if (artisan == null)
-            throw new NotFoundException("Không tìm thấy nghệ nhân", request.Id);
+            throw new NotFoundException($"Không tìm thấy nghệ nhân với định danh ({request.Id}).");
 
         return new ArtisanDto(
             artisan.Id,

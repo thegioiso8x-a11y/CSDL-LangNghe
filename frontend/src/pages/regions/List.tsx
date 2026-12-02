@@ -13,7 +13,7 @@ import {
   createRegion,
   updateRegion,
   deleteRegion,
-} from '../../api/categories'
+} from '../../api/categories/regions'
 import type {
   RegionDto,
   RegionFilter,

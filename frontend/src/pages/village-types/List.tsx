@@ -11,7 +11,7 @@ import {
   createVillageType,
   updateVillageType,
   deleteVillageType,
-} from '../../api/categories'
+} from '../../api/categories/villageTypes'
 import type {
   VillageTypeDto,
   VillageTypeFilter,

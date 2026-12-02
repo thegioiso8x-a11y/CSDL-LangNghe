@@ -28,6 +28,7 @@ public class VillagesController : ControllerBase
     }
 
     [HttpGet]
+    [Authorize(Policy = "VillageRead")]
     public async Task<IActionResult> GetList([FromQuery] VillageFilterDto filter, CancellationToken ct)
     {
         var result = await _mediator.Send(new GetVillageListQuery(filter), ct);
@@ -39,6 +40,7 @@ public class VillagesController : ControllerBase
     /// Nhận cùng bộ tham số lọc như API lấy danh sách.
     /// </summary>
     [HttpGet("stats")]
+    [Authorize(Policy = "VillageRead")]
     public async Task<IActionResult> GetStats([FromQuery] VillageFilterDto filter, CancellationToken ct)
     {
         var result = await _mediator.Send(new GetVillageStatsQuery(filter), ct);
@@ -82,6 +84,7 @@ public class VillagesController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
+    [Authorize(Policy = "VillageRead")]
     public async Task<IActionResult> GetById(int id, CancellationToken ct)
     {
         var result = await _mediator.Send(new GetVillageByIdQuery(id), ct);
@@ -89,6 +92,7 @@ public class VillagesController : ControllerBase
     }
 
     [HttpGet("by-code/{code}")]
+    [Authorize(Policy = "VillageRead")]
     public async Task<IActionResult> GetByCode(string code, CancellationToken ct)
     {
         var result = await _mediator.Send(new GetVillageByCodeQuery(code), ct);

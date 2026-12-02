@@ -12,6 +12,7 @@ namespace LangNghe.API.Controllers;
 
 [ApiController]
 [Route("api/v1/artisans")]
+[Authorize]
 public class ArtisansController : ControllerBase
 {
     private readonly IMediator _mediator;
