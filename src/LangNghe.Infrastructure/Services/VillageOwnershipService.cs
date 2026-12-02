@@ -96,10 +96,5 @@ public class VillageOwnershipService : IVillageOwnershipService
                 throw new BusinessException("Bạn không có quyền truy cập làng nghề này");
         }
     }
-
-    public async Task ValidateMetricAccessAsync(int craftVillageId, CancellationToken ct)
-    {
-        await ValidateVillageAccessAsync(craftVillageId, ct);
-    }
 }
 

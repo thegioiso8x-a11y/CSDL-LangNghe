@@ -28,7 +28,7 @@ public class DeleteMetricCommandHandler : IRequestHandler<DeleteMetricCommand, b
         if (entity == null)
             throw new NotFoundException($"Không tìm thấy chỉ tiêu định kỳ với định danh ({request.Id}).");
 
-        await _ownershipService.ValidateMetricAccessAsync(entity.CraftVillageId, cancellationToken);
+        await _ownershipService.ValidateVillageAccessAsync(entity.CraftVillageId, cancellationToken);
 
         _context.VillagePeriodicMetrics.Remove(entity);
         await _context.SaveChangesAsync(cancellationToken);

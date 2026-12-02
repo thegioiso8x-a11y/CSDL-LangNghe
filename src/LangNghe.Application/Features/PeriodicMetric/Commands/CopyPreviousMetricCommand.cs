@@ -30,7 +30,7 @@ public class CopyPreviousMetricCommandHandler : IRequestHandler<CopyPreviousMetr
 
     public async Task<long> Handle(CopyPreviousMetricCommand request, CancellationToken cancellationToken)
     {
-        await _ownershipService.ValidateMetricAccessAsync(request.CraftVillageId, cancellationToken);
+        await _ownershipService.ValidateVillageAccessAsync(request.CraftVillageId, cancellationToken);
 
         var village = await _context.CraftVillages
             .AsNoTracking()

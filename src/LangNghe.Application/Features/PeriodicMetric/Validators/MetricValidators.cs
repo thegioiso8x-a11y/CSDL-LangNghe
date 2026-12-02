@@ -69,6 +69,9 @@ public class UpdateMetricCommandValidator : AbstractValidator<UpdateMetricDto>
 {
     public UpdateMetricCommandValidator()
     {
+        RuleFor(x => x.CraftVillageId)
+            .GreaterThan(0).WithMessage("CraftVillageId phải lớn hơn 0.");
+
         RuleFor(x => x.ReportPeriod)
             .NotEmpty().WithMessage("Kỳ báo cáo không được để trống.")
             .MaximumLength(20).WithMessage("Kỳ báo cáo không được vượt quá 20 ký tự.");

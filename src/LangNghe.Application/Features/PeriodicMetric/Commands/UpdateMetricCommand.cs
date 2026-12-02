@@ -30,9 +30,28 @@ public class UpdateMetricCommandHandler : IRequestHandler<UpdateMetricCommand, b
         if (entity == null)
             throw new NotFoundException($"Không tìm thấy chỉ tiêu định kỳ với định danh ({request.Id}).");
             
-        await _ownershipService.ValidateMetricAccessAsync(entity.CraftVillageId, cancellationToken);
-            
-        entity.CraftVillageId = request.Dto.CraftVillageId;
+        // Kiểm tra quyền trên làng nghề hiện tại.
+        await _ownershipService.ValidateVillageAccessAsync(entity.CraftVillageId, cancellationToken);
+
+        // Nếu đổi làng nghề, kiểm tra thêm quyền trên làng nghề đích và cập nhật lại địa bàn.
+        if (request.Dto.CraftVillageId != entity.CraftVillageId)
+        {
+            await _ownershipService.ValidateVillageAccessAsync(request.Dto.CraftVillageId, cancellationToken);
+
+            var village = await _context.CraftVillages
+                .AsNoTracking()
+                .Include(x => x.Region)
+                .FirstOrDefaultAsync(x => x.Id == request.Dto.CraftVillageId, cancellationToken)
+                ?? throw new NotFoundException($"Không tìm thấy làng nghề với định danh ({request.Dto.CraftVillageId}).");
+
+            var provinceId = village.Region?.ParentId
+                ?? throw new BusinessException("Làng nghề không thuộc xã/phường có thông tin tỉnh hợp lệ");
+
+            entity.CraftVillageId = request.Dto.CraftVillageId;
+            entity.CommuneId = village.RegionId;
+            entity.ProvinceId = provinceId;
+        }
+
         entity.ReportPeriod = request.Dto.ReportPeriod;
         entity.PeriodType = request.Dto.PeriodType;
         entity.BrandProtection = request.Dto.BrandProtection;
