@@ -96,3 +96,35 @@ export const publishVillage = async ({
   return res.data
 }
 
+/**
+ * Tải file Excel báo cáo làng nghề (dạng Blob) kèm tên file từ header Content-Disposition.
+ */
+const exportVillageReport = async (
+  endpoint: string,
+  params: VillageFilterDto
+): Promise<{ blob: Blob; fileName: string | null }> => {
+  const response = await apiClient.get<Blob>(endpoint, {
+    params,
+    responseType: 'blob',
+  })
+  const disposition = String(response.headers['content-disposition'] ?? '')
+  const encodedFileName = disposition.match(/filename\*=(?:UTF-8'')?([^;]+)/i)?.[1]
+  const plainFileName = disposition.match(/filename="?([^";]+)"?/i)?.[1]
+  const fileName = encodedFileName
+    ? decodeURIComponent(encodedFileName.replace(/"/g, ''))
+    : plainFileName ?? null
+  return { blob: response.data, fileName }
+}
+
+/** Báo cáo tổng hợp 34 Tỉnh/Thành phố (Sheet 1). */
+export const exportVillagesSummaryProvince = (params: VillageFilterDto) =>
+  exportVillageReport('/villages/export/summary-province', params)
+
+/** Báo cáo chi tiết danh sách làng nghề (Sheet 2). */
+export const exportVillagesDetailed = (params: VillageFilterDto) =>
+  exportVillageReport('/villages/export/detailed', params)
+
+/** Báo cáo tổng hợp nghề truyền thống (Sheet 3). */
+export const exportVillagesSummaryTraditional = (params: VillageFilterDto) =>
+  exportVillageReport('/villages/export/summary-traditional', params)
+

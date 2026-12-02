@@ -15,8 +15,11 @@ import {
   Row,
   Col,
   Statistic,
+  Dropdown,
+  message,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import type { MenuProps } from 'antd'
 import {
   PlusOutlined,
   EditOutlined,
@@ -27,6 +30,7 @@ import {
   BankOutlined,
   ClockCircleOutlined,
   SafetyCertificateOutlined,
+  DownloadOutlined,
 } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -34,12 +38,16 @@ import { DataTable } from '../../components/common/DataTable'
 import { DeleteConfirm } from '../../components/common/DeleteConfirm'
 import { PermissionGate } from '../../components/common/PermissionGate'
 import { useList, useDelete, useUpdate } from '../../hooks/useCRUD'
+import { getApiErrorMessage } from '../../hooks/useApiError'
 import {
   getVillages,
   deleteVillage,
   publishVillage,
   getVillageById,
   getVillageStats,
+  exportVillagesSummaryProvince,
+  exportVillagesDetailed,
+  exportVillagesSummaryTraditional,
 } from '../../api/villages'
 import {
   getRegionTree,
@@ -135,6 +143,55 @@ export const VillageList: React.FC = () => {
       communeId,
     }))
   }
+
+  // Kích hoạt tải file Blob về máy (giống logic nút Export ở trang Dashboard).
+  const triggerDownload = (blob: Blob, fileName: string) => {
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = fileName
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  }
+
+  // Xuất báo cáo Excel theo bộ lọc hiện tại của trang.
+  const handleExport = async (
+    exporter: (params: VillageFilterDto) => Promise<{ blob: Blob; fileName: string | null }>,
+    defaultName: string
+  ) => {
+    try {
+      const result = await exporter(filter)
+      triggerDownload(result.blob, result.fileName ?? defaultName)
+      message.success('Đã tải báo cáo')
+    } catch (exportError: unknown) {
+      message.error(getApiErrorMessage(exportError))
+    }
+  }
+
+  const exportMenuItems: MenuProps['items'] = [
+    {
+      key: 'summary-province',
+      label: 'Báo cáo tổng hợp 34 Tỉnh',
+      onClick: () =>
+        void handleExport(exportVillagesSummaryProvince, 'bao-cao-tong-hop-tinh.xlsx'),
+    },
+    {
+      key: 'detailed',
+      label: 'Báo cáo chi tiết Làng nghề',
+      onClick: () => void handleExport(exportVillagesDetailed, 'bao-cao-chi-tiet-lang-nghe.xlsx'),
+    },
+    {
+      key: 'summary-traditional',
+      label: 'Báo cáo tổng hợp Nghề TT',
+      onClick: () =>
+        void handleExport(
+          exportVillagesSummaryTraditional,
+          'bao-cao-tong-hop-nghe-truyen-thong.xlsx'
+        ),
+    },
+  ]
 
   // Danh sách Tỉnh & Xã cho bộ lọc
   const provinceList = treeData?.data ?? []
@@ -301,15 +358,22 @@ export const VillageList: React.FC = () => {
               Quản lý Làng nghề
             </Title>
           </div>
-          <PermissionGate permission="VILLAGE.CREATE">
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => navigate('/villages/create')}
-            >
-              Thêm làng nghề
-            </Button>
-          </PermissionGate>
+          <Space wrap>
+            <PermissionGate permission="VILLAGE.READ">
+              <Dropdown menu={{ items: exportMenuItems }} trigger={['click']}>
+                <Button icon={<DownloadOutlined />}>Xuất báo cáo</Button>
+              </Dropdown>
+            </PermissionGate>
+            <PermissionGate permission="VILLAGE.CREATE">
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() => navigate('/villages/create')}
+              >
+                Thêm làng nghề
+              </Button>
+            </PermissionGate>
+          </Space>
         </div>
 
         {/* Bộ lọc đa tiêu chí */}

@@ -9,6 +9,8 @@ using LangNghe.Application.Features.User.Interfaces;
 using LangNghe.Application.Features.User.Services;
 using LangNghe.Application.Features.Notifications.Interfaces;
 using LangNghe.Application.Features.Notifications.Services;
+using LangNghe.Application.Features.Village.Interfaces;
+using LangNghe.Application.Features.Village.Services;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -42,7 +44,9 @@ public static class DependencyInjection
         services.AddScoped<IExportService, ExportService>();
         services.AddScoped<IUserImportService, UserImportService>();
         services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<IVillageExportService, VillageExportService>();
 
         return services;
     }
 }
+

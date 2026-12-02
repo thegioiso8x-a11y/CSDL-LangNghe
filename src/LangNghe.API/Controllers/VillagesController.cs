@@ -2,6 +2,7 @@ using LangNghe.Application.Common;
 using LangNghe.Application.Features.Geocoding.Queries;
 using LangNghe.Application.Features.Village.Commands;
 using LangNghe.Application.Features.Village.Dtos;
+using LangNghe.Application.Features.Village.Interfaces;
 using LangNghe.Application.Features.Village.Queries;
 using LangNghe.Domain.Constants;
 using MediatR;
@@ -15,11 +16,15 @@ namespace LangNghe.API.Controllers;
 [Authorize]
 public class VillagesController : ControllerBase
 {
-    private readonly IMediator _mediator;
+    private const string ExcelContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-    public VillagesController(IMediator mediator)
+    private readonly IMediator _mediator;
+    private readonly IVillageExportService _villageExportService;
+
+    public VillagesController(IMediator mediator, IVillageExportService villageExportService)
     {
         _mediator = mediator;
+        _villageExportService = villageExportService;
     }
 
     [HttpGet]
@@ -38,6 +43,42 @@ public class VillagesController : ControllerBase
     {
         var result = await _mediator.Send(new GetVillageStatsQuery(filter), ct);
         return Ok(result);
+    }
+
+    /// <summary>
+    /// Xuất báo cáo tổng hợp làng nghề theo 34 Tỉnh/Thành phố (Sheet 1: tinhthanh).
+    /// Áp dụng DataScope + bộ lọc hiện tại. Dữ liệu chỉ từ bảng CraftVillage.
+    /// </summary>
+    [HttpGet("export/summary-province")]
+    [Authorize(Policy = "VillageRead")]
+    public async Task<IActionResult> ExportSummaryProvince([FromQuery] VillageFilterDto filter, CancellationToken ct)
+    {
+        var fileData = await _villageExportService.ExportSummaryByProvinceAsync(filter, ct);
+        return File(fileData, ExcelContentType, $"bao-cao-tong-hop-tinh-{DateTime.UtcNow:yyyyMMdd}.xlsx");
+    }
+
+    /// <summary>
+    /// Xuất báo cáo chi tiết danh sách làng nghề (Sheet 2: TH-LN-LNTT).
+    /// Áp dụng DataScope + bộ lọc hiện tại. Dữ liệu chỉ từ bảng CraftVillage.
+    /// </summary>
+    [HttpGet("export/detailed")]
+    [Authorize(Policy = "VillageRead")]
+    public async Task<IActionResult> ExportDetailed([FromQuery] VillageFilterDto filter, CancellationToken ct)
+    {
+        var fileData = await _villageExportService.ExportDetailedAsync(filter, ct);
+        return File(fileData, ExcelContentType, $"bao-cao-chi-tiet-lang-nghe-{DateTime.UtcNow:yyyyMMdd}.xlsx");
+    }
+
+    /// <summary>
+    /// Xuất báo cáo tổng hợp nghề truyền thống theo Nhóm ngành nghề (Sheet 3: TH-NgheTT).
+    /// Chỉ đếm làng nghề có VillageType.IsTraditional == true. Dữ liệu chỉ từ bảng CraftVillage.
+    /// </summary>
+    [HttpGet("export/summary-traditional")]
+    [Authorize(Policy = "VillageRead")]
+    public async Task<IActionResult> ExportSummaryTraditional([FromQuery] VillageFilterDto filter, CancellationToken ct)
+    {
+        var fileData = await _villageExportService.ExportSummaryTraditionalAsync(filter, ct);
+        return File(fileData, ExcelContentType, $"bao-cao-tong-hop-nghe-truyen-thong-{DateTime.UtcNow:yyyyMMdd}.xlsx");
     }
 
     [HttpGet("{id:int}")]
