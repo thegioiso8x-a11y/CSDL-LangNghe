@@ -67,6 +67,10 @@ const FEATURES: Feature[] = [
   },
 ];
 
+const HERO_DESCRIPTION = GIS_MAP_ENABLED
+  ? 'Nền tảng số phục vụ công tác quản lý, thống kê, phê duyệt báo cáo 3 cấp và trực quan hóa bản đồ số GIS cho mạng lưới làng nghề truyền thống trên toàn quốc — từ cấp Xã, Tỉnh đến Trung ương.'
+  : 'Nền tảng số phục vụ công tác quản lý, thống kê và phê duyệt báo cáo 3 cấp cho mạng lưới làng nghề truyền thống trên toàn quốc — từ cấp Xã, Tỉnh đến Trung ương.';
+
 const STATS = [
   { value: 34, label: 'Tỉnh / Thành phố', suffix: '' },
   { value: 3321, label: 'Xã / Phường', suffix: '+' },
@@ -142,8 +146,7 @@ export default function Landing() {
             <Paragraph
               style={{ color: 'rgba(255,255,255,0.88)', fontSize: 18, margin: 0, lineHeight: 1.7 }}
             >
-              Nền tảng số phục vụ công tác quản lý, thống kê và phát triển bền vững làng nghề
-              truyền thống trên toàn quốc — từ cấp Xã, Tỉnh đến Trung ương.
+              {HERO_DESCRIPTION}
             </Paragraph>
             <Space size={12} wrap style={{ justifyContent: 'center' }}>
               <Button
