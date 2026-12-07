@@ -20,6 +20,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { PermissionGate } from '../common/PermissionGate'
 import { NotificationBell } from './NotificationBell'
+import { GIS_MAP_ENABLED } from '../../config/features'
 
 const { Header, Sider, Content } = Layout
 const { Text } = Typography
@@ -51,7 +52,7 @@ export const MainLayout: React.FC = () => {
   // Danh sách menu chính
   const menuItems: MenuProps['items'] = [
     { key: '/dashboard', icon: <DashboardOutlined />, label: 'Dashboard' },
-    ...(hasPermission('VILLAGE.READ')
+    ...(GIS_MAP_ENABLED && hasPermission('VILLAGE.READ')
       ? [{
           key: '/map',
           icon: <GlobalOutlined />,

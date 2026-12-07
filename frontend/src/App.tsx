@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { ProtectedRoute } from './components/layout/ProtectedRoute'
 import { MainLayout } from './components/layout/MainLayout'
 import PageLoading from './components/common/PageLoading'
+import { GIS_MAP_ENABLED } from './config/features'
 
 const Landing = lazy(() => import('./pages/landing/Landing'))
 const Login = lazy(() => import('./pages/Login').then((module) => ({ default: module.Login })))
@@ -59,7 +60,7 @@ export const App: React.FC = () => {
           }
         >
           <Route path="dashboard" element={<LazyPage><Dashboard /></LazyPage>} />
-          <Route path="map" element={<LazyPage><MapPage /></LazyPage>} />
+          {GIS_MAP_ENABLED && <Route path="map" element={<LazyPage><MapPage /></LazyPage>} />}
           <Route path="profile" element={<LazyPage><Profile /></LazyPage>} />
 
           {/* 6 Danh mục CRUD (Phase 10C) */}

@@ -12,6 +12,7 @@ import {
   RocketOutlined,
 } from '@ant-design/icons';
 import { useAuth } from '../../contexts/AuthContext';
+import { GIS_MAP_ENABLED } from '../../config/features';
 import logo from '../../assets/logo.png';
 
 const { Header, Content, Footer } = Layout;
@@ -26,12 +27,14 @@ interface Feature {
 }
 
 const FEATURES: Feature[] = [
-  {
-    icon: <EnvironmentOutlined />,
-    title: 'Bản đồ số GIS',
-    description:
-      'Trực quan hóa vị trí và mật độ phân bố các làng nghề trên bản đồ số, hỗ trợ tìm kiếm và phân tích không gian.',
-  },
+  ...(GIS_MAP_ENABLED
+    ? [{
+        icon: <EnvironmentOutlined />,
+        title: 'Bản đồ số GIS',
+        description:
+          'Trực quan hóa vị trí và mật độ phân bố các làng nghề trên bản đồ số, hỗ trợ tìm kiếm và phân tích không gian.',
+      }]
+    : []),
   {
     icon: <DashboardOutlined />,
     title: 'Dashboard & Báo cáo',

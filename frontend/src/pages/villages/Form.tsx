@@ -37,6 +37,7 @@ import type {
 import { getApiErrorMessage } from '../../hooks/useApiError'
 import ImageUpload from '../../components/common/ImageUpload'
 import LocationPicker from '../../components/common/LocationPicker'
+import { GIS_MAP_ENABLED } from '../../config/features'
 
 const { Title } = Typography
 
@@ -510,24 +511,26 @@ export const VillageForm: React.FC = () => {
         </Row>
 
         <Row gutter={24} align="bottom">
-          <Col span={18}>
+          <Col span={GIS_MAP_ENABLED ? 18 : 24}>
             <Form.Item label="Địa chỉ cụ thể">
               <Form.Item name="address" noStyle>
                 <Input placeholder="Ví dụ: Thôn 1, xã Bát Tràng" maxLength={500} />
               </Form.Item>
             </Form.Item>
           </Col>
-          <Col span={6}>
-            <Form.Item label=" ">
-              <Button
-                block
-                loading={geocodeMutation.isPending}
-                onClick={handleGeocodeAddress}
-              >
-                Tìm tọa độ tự động
-              </Button>
-            </Form.Item>
-          </Col>
+          {GIS_MAP_ENABLED && (
+            <Col span={6}>
+              <Form.Item label=" ">
+                <Button
+                  block
+                  loading={geocodeMutation.isPending}
+                  onClick={handleGeocodeAddress}
+                >
+                  Tìm tọa độ tự động
+                </Button>
+              </Form.Item>
+            </Col>
+          )}
         </Row>
 
         <Row gutter={24}>
@@ -555,17 +558,19 @@ export const VillageForm: React.FC = () => {
           </Col>
         </Row>
 
-        <Row>
-          <Col span={24}>
-            <LocationPicker
-              latitude={latitude}
-              longitude={longitude}
-              onChange={(nextLatitude, nextLongitude) =>
-                form.setFieldsValue({ latitude: nextLatitude, longitude: nextLongitude })
-              }
-            />
-          </Col>
-        </Row>
+        {GIS_MAP_ENABLED && (
+          <Row>
+            <Col span={24}>
+              <LocationPicker
+                latitude={latitude}
+                longitude={longitude}
+                onChange={(nextLatitude, nextLongitude) =>
+                  form.setFieldsValue({ latitude: nextLatitude, longitude: nextLongitude })
+                }
+              />
+            </Col>
+          </Row>
+        )}
 
         <div style={{ marginTop: 24, display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
           <Button onClick={() => navigate('/villages')}>Hủy</Button>
