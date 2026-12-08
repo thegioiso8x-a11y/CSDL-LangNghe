@@ -166,7 +166,7 @@ public class ExcelImportIntegrationTests : SqlServerIntegrationTestBase
             new MemoryStream(bytes), "it-hash.xlsx", bytes.Length,
             ImportTemplateCode.V1_MINIMAL, ImportMode.INSERT_ONLY, CancellationToken.None);
 
-        var expectedHash = Convert.ToHexString(SHA256.HashData(bytes));
+        var expectedHash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
         var history = await Db.ImportHistories.AsNoTracking().SingleAsync(h => h.Id == result.BatchId);
         history.FileHash.Should().Be(expectedHash);
     }

@@ -48,6 +48,10 @@ public class WorkflowAuditIntegrationTests : SqlServerIntegrationTestBase
         var village3 = new CraftVillage { VillageCode = NewVillageCode(), Name = "Làng IT 3", RegionId = c3.Id };
         Db.CraftVillages.AddRange(village1, village2, village3);
 
+        // Phải lưu trước để CraftVillage.Id nhận khóa IDENTITY thật từ SQL Server;
+        // nếu không, VillagePeriodicMetric.CraftVillageId sẽ là 0 và vi phạm FK_FactVillage_Village.
+        await Db.SaveChangesAsync();
+
         var tw = new User { Username = SqlServerTestFixture.UniqueCode("it_tw_"), PasswordHash = "x", DataScope = 1, IsActive = true };
         var tinh1 = new User { Username = SqlServerTestFixture.UniqueCode("it_t1_"), PasswordHash = "x", DataScope = 2, RegionId = p1.Id, IsActive = true };
         var tinh2 = new User { Username = SqlServerTestFixture.UniqueCode("it_t2_"), PasswordHash = "x", DataScope = 2, RegionId = p2.Id, IsActive = true };

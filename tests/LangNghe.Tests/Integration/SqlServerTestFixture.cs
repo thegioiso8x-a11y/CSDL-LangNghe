@@ -1,3 +1,4 @@
+using System.Globalization;
 using LangNghe.Application.Features.Aggregation.Interfaces;
 using LangNghe.Application.Features.Aggregation.Queries;
 using LangNghe.Application.Interfaces;
@@ -178,12 +179,20 @@ public abstract class SqlServerIntegrationTestBase : IAsyncLifetime
             await Db.DisposeAsync();
     }
 
+    // Dải mã 990001..990099: 6 chữ số thuần, thỏa CK_Villages_Code (5–10 ký tự số)
+    // và không trùng mã tỉnh thật (dải 99 do test sở hữu).
+    private const int VillageCodeBase = 990001;
+    private const int VillageCodeRange = 99;
+    private static int _villageCodeCounter = -1;
+
+    /// <summary>
+    /// Sinh mã làng nghề test: 6 chữ số thuần trong dải 990001..990099.
+    /// Dùng counter tuần tự (thread-safe) để mỗi test nhận mã khác nhau, tránh trùng unique index.
+    /// </summary>
     protected static string NewVillageCode()
     {
-        // 10 chữ số, tránh trùng với dữ liệu thật.
-        var random = Random.Shared.Next(1000, 9999);
-        var tail = Random.Shared.Next(100000, 999999);
-        return $"99{random}{tail}";
+        var index = Interlocked.Increment(ref _villageCodeCounter) % VillageCodeRange;
+        return (VillageCodeBase + index).ToString("D6", CultureInfo.InvariantCulture);
     }
 }
 
