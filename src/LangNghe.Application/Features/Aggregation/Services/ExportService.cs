@@ -22,19 +22,31 @@ public class ExportService : IExportService
         _currentUser = currentUser;
     }
 
+    /// <summary>
+    /// Kiểm soát phạm vi xuất báo cáo (fail-closed).
+    ///  - TW (1): xuất theo regionId yêu cầu (0 = toàn quốc).
+    ///  - Tỉnh (2) / Xã (3): chỉ xuất đúng địa bàn của mình; regionId = 0 được hiểu là địa bàn của user.
+    ///  - Thiếu/không hợp lệ DataScope hoặc thiếu RegionId: từ chối xuất.
+    /// </summary>
     private void ValidateDataScope(ref int regionId)
     {
-        if (_currentUser.DataScope == 2 || _currentUser.DataScope == 3)
-        {
-            if (regionId == 0)
-            {
-                regionId = _currentUser.RegionId ?? 0;
-            }
-            else if (regionId != _currentUser.RegionId)
-            {
-                throw new ForbiddenException("Bạn không có quyền xuất dữ liệu của vùng này.");
-            }
-        }
+        var dataScope = _currentUser.DataScope;
+        if (dataScope is null)
+            throw new BusinessException("Không xác định được phạm vi dữ liệu (DataScope) của tài khoản đang đăng nhập");
+
+        if (dataScope is not (1 or 2 or 3))
+            throw new BusinessException("Phạm vi dữ liệu (DataScope) không hợp lệ");
+
+        if (dataScope == 1)
+            return;
+
+        if (!_currentUser.RegionId.HasValue)
+            throw new BusinessException("Tài khoản chưa được gán địa bàn (RegionId) nên không thể xuất báo cáo");
+
+        if (regionId == 0)
+            regionId = _currentUser.RegionId.Value;
+        else if (regionId != _currentUser.RegionId.Value)
+            throw new ForbiddenException("Bạn không có quyền xuất dữ liệu của vùng này.");
     }
 
     public async Task<byte[]> ExportSummaryAsync(string period, byte periodType, int regionId, CancellationToken ct)

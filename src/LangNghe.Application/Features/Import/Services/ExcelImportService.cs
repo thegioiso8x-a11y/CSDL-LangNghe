@@ -61,6 +61,23 @@ public class ExcelImportService : IExcelImportService
     /// <summary>
     /// Nhận diện lỗi đọc/parse file Excel không hợp lệ (file hỏng, sai cấu trúc XML/zip...).
     /// </summary>
+    /// <summary>
+    /// SHA-256 của file gốc, hex lowercase (64 ký tự) — dùng để đối soát/ chống import trùng.
+    /// Stream được đưa về vị trí 0 sau khi băm để bước parse đọc lại đầy đủ.
+    /// </summary>
+    private static async Task<string> ComputeSha256Async(Stream stream, CancellationToken ct)
+    {
+        if (stream.CanSeek)
+            stream.Position = 0;
+
+        var hash = await System.Security.Cryptography.SHA256.HashDataAsync(stream, ct);
+
+        if (stream.CanSeek)
+            stream.Position = 0;
+
+        return Convert.ToHexString(hash).ToLowerInvariant();
+    }
+
     private static bool IsInvalidExcelFileException(Exception ex)
         => ex is IOException
             or System.Xml.XmlException
@@ -207,11 +224,14 @@ public class ExcelImportService : IExcelImportService
         if (_currentUserService.DataScope is not (1 or 2 or 3))
             throw new BusinessException("Phạm vi dữ liệu (DataScope) không hợp lệ");
 
+        var fileHash = await ComputeSha256Async(stream, ct);
+
         var history = new ImportHistory
         {
             Id = batchId,
             FileName = fileName,
             FileSizeBytes = fileSizeBytes,
+            FileHash = fileHash,
             TemplateCode = templateCode,
             ImportMode = importMode,
             UploadedBy = userId,

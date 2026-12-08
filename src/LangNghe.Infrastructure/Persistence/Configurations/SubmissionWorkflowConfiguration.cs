@@ -10,7 +10,8 @@ public class SubmissionWorkflowConfiguration : IEntityTypeConfiguration<Submissi
     {
         builder.ToTable("Fact_SubmissionWorkflow", "dbo", t =>
         {
-            t.HasCheckConstraint("CK_SubmissionStatus", "CurrentStatus IN (1,2,3,4)");
+            // Khớp WorkflowStatus: Draft(0), PendingProvince(1), ApprovedProvince(2), Published(3), Rejected(9).
+            t.HasCheckConstraint("CK_SubmissionStatus", "CurrentStatus IN (0,1,2,3,9)");
         });
 
         builder.HasKey(x => x.Id);

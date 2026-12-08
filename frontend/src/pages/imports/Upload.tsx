@@ -42,10 +42,18 @@ export const ImportUpload: React.FC<ImportUploadProps> = ({ open, onClose }) => 
       return uploadImport({ file, ...values })
     },
     onSuccess: (response) => {
-      if (response.data) {
-        setResult(response.data)
+      const data = response.data
+      if (data) {
+        setResult(data)
       }
-      message.success(response.message || 'Import file thành công')
+
+      const failed = response.success === false || data?.status === 2
+      if (failed) {
+        message.error(data?.message || response.message || 'Import thất bại do vượt ngưỡng lỗi cho phép')
+      } else {
+        message.success(response.message || data?.message || 'Import file thành công')
+      }
+
       void queryClient.invalidateQueries({ queryKey: ['imports'] })
     },
     onError: (error: unknown) => message.error(getApiErrorMessage(error)),

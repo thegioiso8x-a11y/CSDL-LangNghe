@@ -392,4 +392,41 @@ public class ExcelImportServiceTests
         history.ErrorSummary.Should().Contain("không có dữ liệu hợp lệ");
         history.CompletedAt.Should().NotBeNull();
     }
+    [Fact]
+    public async Task Import_stores_sha256_file_hash_on_history()
+    {
+        using var db = CreateDb();
+        var (templateService, importService, _) = CreateServices(db);
+
+        using var stream = await BuildWorkbookAsync(templateService, ValidRow("019999"));
+        var bytes = stream.ToArray();
+        using var importStream = new MemoryStream(bytes);
+
+        var result = await importService.ImportAsync(
+            importStream, "hash.xlsx", bytes.Length, TemplateCode, "MERGE", CancellationToken.None);
+
+        var expected = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
+        var history = db.ImportHistories.Single(h => h.Id == result.BatchId);
+        history.FileHash.Should().Be(expected);
+        history.FileHash.Should().HaveLength(64);
+        history.FileHash.Should().MatchRegex("^[0-9a-f]{64}$");
+    }
+
+    [Fact]
+    public async Task Import_hash_is_computed_before_parsing_so_rows_are_still_imported()
+    {
+        using var db = CreateDb();
+        var (templateService, importService, _) = CreateServices(db);
+
+        using var stream = await BuildWorkbookAsync(templateService, ValidRow("019998"));
+        var bytes = stream.ToArray();
+        using var importStream = new MemoryStream(bytes);
+
+        var result = await importService.ImportAsync(
+            importStream, "hash2.xlsx", bytes.Length, TemplateCode, "MERGE", CancellationToken.None);
+
+        result.Status.Should().Be(1);
+        result.SuccessRows.Should().Be(1);
+        db.CraftVillages.Should().Contain(v => v.VillageCode == "019998");
+    }
 }
