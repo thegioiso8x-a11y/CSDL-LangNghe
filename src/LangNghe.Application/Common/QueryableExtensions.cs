@@ -1,5 +1,6 @@
 using System.Linq;
 using LangNghe.Domain.Entities;
+using LangNghe.Domain.Exceptions;
 using LangNghe.Domain.Interfaces;
 
 namespace LangNghe.Application.Common;
@@ -7,10 +8,11 @@ namespace LangNghe.Application.Common;
 /// <summary>
 /// Extension method áp dụng bộ lọc Data Scope (phân quyền theo địa bàn) một cách tường minh.
 /// Thay thế cho Global Query Filter (vốn bị cache trong OnModelCreating).
-/// Quy ước:
-///  - DataScope == 1 (TW) hoặc null: không lọc (thấy tất cả).
+/// Quy ước (fail-closed):
+///  - DataScope == 1 (TW): không lọc (thấy tất cả).
 ///  - DataScope == 2 (Tỉnh): chỉ dữ liệu thuộc các Xã có Tỉnh mẹ = RegionId của user.
 ///  - DataScope == 3 (Xã): chỉ dữ liệu thuộc đúng Xã = RegionId của user.
+///  - DataScope null hoặc ngoài 1/2/3: ném BusinessException, không trả dữ liệu.
 /// </summary>
 public static class QueryableExtensions
 {
@@ -19,10 +21,10 @@ public static class QueryableExtensions
         this IQueryable<CraftVillage> query,
         ICurrentUserService currentUserService)
     {
-        var dataScope = currentUserService.DataScope;
+        var dataScope = ResolveDataScope(currentUserService);
         var userRegionId = currentUserService.RegionId;
 
-        if (dataScope == null || dataScope == 1)
+        if (dataScope == 1)
             return query;
 
         if (dataScope == 2)
@@ -39,10 +41,10 @@ public static class QueryableExtensions
         this IQueryable<Product> query,
         ICurrentUserService currentUserService)
     {
-        var dataScope = currentUserService.DataScope;
+        var dataScope = ResolveDataScope(currentUserService);
         var userRegionId = currentUserService.RegionId;
 
-        if (dataScope == null || dataScope == 1)
+        if (dataScope == 1)
             return query;
 
         if (dataScope == 2)
@@ -61,10 +63,10 @@ public static class QueryableExtensions
         this IQueryable<Artisan> query,
         ICurrentUserService currentUserService)
     {
-        var dataScope = currentUserService.DataScope;
+        var dataScope = ResolveDataScope(currentUserService);
         var userRegionId = currentUserService.RegionId;
 
-        if (dataScope == null || dataScope == 1)
+        if (dataScope == 1)
             return query;
 
         if (dataScope == 2)
@@ -86,10 +88,10 @@ public static class QueryableExtensions
         this IQueryable<VillagePeriodicMetric> query,
         ICurrentUserService currentUserService)
     {
-        var dataScope = currentUserService.DataScope;
+        var dataScope = ResolveDataScope(currentUserService);
         var userRegionId = currentUserService.RegionId;
 
-        if (dataScope == null || dataScope == 1)
+        if (dataScope == 1)
             return query;
 
         if (dataScope == 2)
@@ -111,10 +113,10 @@ public static class QueryableExtensions
         this IQueryable<SubmissionWorkflow> query,
         ICurrentUserService currentUserService)
     {
-        var dataScope = currentUserService.DataScope;
+        var dataScope = ResolveDataScope(currentUserService);
         var userRegionId = currentUserService.RegionId;
 
-        if (dataScope == null || dataScope == 1)
+        if (dataScope == 1)
             return query;
 
         if (dataScope == 2)
@@ -126,5 +128,20 @@ public static class QueryableExtensions
             return query.Where(x => x.CraftVillage != null && x.CraftVillage.RegionId == userRegionId);
 
         return query;
+    }
+
+    /// <summary>
+    /// Đọc DataScope và chặn fail-closed khi thiếu/không hợp lệ.
+    /// </summary>
+    private static int ResolveDataScope(ICurrentUserService currentUserService)
+    {
+        var dataScope = currentUserService.DataScope;
+        if (dataScope is null)
+            throw new BusinessException("Không xác định được phạm vi dữ liệu (DataScope) của tài khoản đang đăng nhập");
+
+        if (dataScope is not (1 or 2 or 3))
+            throw new BusinessException("Phạm vi dữ liệu (DataScope) không hợp lệ");
+
+        return dataScope.Value;
     }
 }

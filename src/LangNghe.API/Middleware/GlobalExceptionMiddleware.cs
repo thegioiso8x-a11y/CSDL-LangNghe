@@ -58,6 +58,13 @@ public class GlobalExceptionMiddleware
                 statusCode = HttpStatusCode.Unauthorized;
                 response = ApiResponse<object>.Fail(unauthorizedException.Message);
                 break;
+
+            // UnauthorizedAccessException là ngoại lệ hệ thống (không thuộc LangNghe.Domain.Exceptions)
+            // nhưng cùng ngữ nghĩa "chưa xác thực" -> trả 401 thay vì 500.
+            case UnauthorizedAccessException unauthorizedAccessException:
+                statusCode = HttpStatusCode.Unauthorized;
+                response = ApiResponse<object>.Fail(unauthorizedAccessException.Message);
+                break;
                 
             case ForbiddenException forbiddenException:
                 statusCode = HttpStatusCode.Forbidden;

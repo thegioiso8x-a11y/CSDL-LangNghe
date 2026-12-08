@@ -75,9 +75,10 @@ public class UsersController : ControllerBase
         return Ok(ApiResponse<UserImportResultDto>.Ok(result, "Import người dùng thành công"));
     }
 
-    /// <summary>Tải file Excel mẫu import người dùng.</summary>
+    /// <summary>Tải file Excel mẫu import người dùng (dữ liệu mẫu theo phạm vi user hiện tại).</summary>
     [HttpGet("import/template"), Authorize(Policy = "UserManage")]
-    public IActionResult DownloadImportTemplate() => File(_userImportService.CreateTemplate(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "user-import-template.xlsx");
+    public async Task<IActionResult> DownloadImportTemplate(CancellationToken ct)
+        => File(await _userImportService.CreateTemplateAsync(ct), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "user-import-template.xlsx");
 
     private static void ValidateImportFile(IFormFile file)
     {

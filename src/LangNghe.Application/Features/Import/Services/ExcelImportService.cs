@@ -4,15 +4,18 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using ClosedXML.Excel;
+using LangNghe.Application.Features.Import.Constants;
 using LangNghe.Application.Features.Import.Dtos;
 using LangNghe.Application.Features.Import.Interfaces;
 using LangNghe.Domain.Entities;
 using LangNghe.Domain.Exceptions;
 using LangNghe.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace LangNghe.Application.Features.Import.Services;
 
@@ -25,20 +28,47 @@ public class ExcelImportService : IExcelImportService
     private readonly ILangNgheDbContext _context;
     private readonly ICurrentUserService _currentUserService;
     private readonly IVillageOwnershipService _villageOwnershipService;
+    private readonly ILogger<ExcelImportService> _logger;
 
     public ExcelImportService(
         IExcelTemplateService templateService,
         ILangNgheDbContext context,
         ICurrentUserService currentUserService,
-        IVillageOwnershipService villageOwnershipService)
+        IVillageOwnershipService villageOwnershipService,
+        ILogger<ExcelImportService> logger)
     {
         _templateService = templateService;
         _context = context;
         _currentUserService = currentUserService;
         _villageOwnershipService = villageOwnershipService;
+        _logger = logger;
     }
 
     public async Task<List<Dictionary<string, object?>>> ParseAsync(Stream stream, string templateCode, CancellationToken ct)
+    {
+        try
+        {
+            return await ParseWorkbookAsync(stream, templateCode, ct);
+        }
+        catch (Exception ex) when (IsInvalidExcelFileException(ex))
+        {
+            throw new BusinessException(
+                "File Excel không hợp lệ hoặc bị hỏng. Vui lòng kiểm tra lại file .xlsx (có thể tải file mẫu của hệ thống để nhập lại).",
+                ex);
+        }
+    }
+
+    /// <summary>
+    /// Nhận diện lỗi đọc/parse file Excel không hợp lệ (file hỏng, sai cấu trúc XML/zip...).
+    /// </summary>
+    private static bool IsInvalidExcelFileException(Exception ex)
+        => ex is IOException
+            or System.Xml.XmlException
+            or FormatException
+            or ArgumentException
+            or NotSupportedException;
+
+    private async Task<List<Dictionary<string, object?>>> ParseWorkbookAsync(Stream stream, string templateCode, CancellationToken ct)
     {
         var result = new List<Dictionary<string, object?>>();
         var configs = await _templateService.GetTemplateConfigsAsync(templateCode, ct);
@@ -169,7 +199,14 @@ public class ExcelImportService : IExcelImportService
     {
         var batchId = Guid.NewGuid();
         var userId = _currentUserService.UserId ?? 0;
-        
+
+        // Fail-closed: không xác định được phạm vi dữ liệu (hoặc phạm vi lạ) thì không cho import.
+        if (_currentUserService.DataScope is null)
+            throw new BusinessException("Không xác định được phạm vi dữ liệu (DataScope) của tài khoản đang đăng nhập");
+
+        if (_currentUserService.DataScope is not (1 or 2 or 3))
+            throw new BusinessException("Phạm vi dữ liệu (DataScope) không hợp lệ");
+
         var history = new ImportHistory
         {
             Id = batchId,
@@ -191,9 +228,12 @@ public class ExcelImportService : IExcelImportService
         
         if (totalRows == 0)
         {
-            history.Status = 1; 
+            // Không có dòng hợp lệ => thất bại thật sự (không trả thành công giả).
+            history.Status = ImportStatus.Failed;
+            history.ErrorSummary = "File không có dữ liệu hợp lệ";
             history.CompletedAt = DateTime.UtcNow;
-            return new ImportResultDto(batchId, 0, 0, 0, 0, 1, "File không có dữ liệu hợp lệ");
+            await _context.SaveChangesAsync(ct);
+            return new ImportResultDto(batchId, 0, 0, 0, 0, ImportStatus.Failed, "File không có dữ liệu hợp lệ");
         }
 
         int rowNumber = 2; 
@@ -217,6 +257,8 @@ public class ExcelImportService : IExcelImportService
         
         var configs = await _templateService.GetTemplateConfigsAsync(templateCode, ct);
         var reqFields = configs.Where(x => x.IsRequired).ToList();
+        var isMonthly = templateCode == ImportTemplateCode.MONTHLY;
+        var monthlyMetricKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         
         var villageCodes = parsedRows.Select(r => r.GetValueOrDefault("VillageCode")?.ToString())
                                      .Where(v => !string.IsNullOrWhiteSpace(v))
@@ -248,6 +290,12 @@ public class ExcelImportService : IExcelImportService
             .ToDictionaryAsync(r => r.RegionCode, r => r.Id, ct);
         var regionIds = regionCodeToId.Values.ToHashSet();
 
+        // Cha của xã/phường (dùng để kiểm tra địa bàn đích thuộc tỉnh của user khi DataScope = 2).
+        var regionParentById = await _context.Regions
+            .AsNoTracking()
+            .Where(r => r.LevelType == 2 && r.IsActive)
+            .ToDictionaryAsync(r => r.Id, r => r.ParentId, ct);
+
         var classificationCodeToId = await _context.Classifications
             .AsNoTracking()
             .ToDictionaryAsync(c => c.Code, c => c.Id, ct);
@@ -262,6 +310,18 @@ public class ExcelImportService : IExcelImportService
             .AsNoTracking()
             .ToDictionaryAsync(g => g.Code, g => g.Id, ct);
         var industryGroupIds = industryGroupCodeToId.Values.ToHashSet();
+
+        var outputUnitIds = (await _context.OutputUnits
+            .AsNoTracking()
+            .Where(x => x.IsActive)
+            .Select(x => x.Id)
+            .ToListAsync(ct)).ToHashSet();
+
+        var exportCategoryIds = (await _context.ExportCategories
+            .AsNoTracking()
+            .Where(x => x.IsActive)
+            .Select(x => x.Id)
+            .ToListAsync(ct)).ToHashSet();
 
         // Hàm nội bộ: resolve giá trị FK (Code hoặc Id) -> Id (int). Trả về null nếu không hợp lệ.
         int? ResolveForeignKey(
@@ -357,51 +417,157 @@ public class ExcelImportService : IExcelImportService
                 }
             }
 
+            // ===== Validate 2 cột FK dạng ID: OutputUnitId / ExportCategoryId =====
+            if (rowData.TryGetValue("OutputUnitId", out var outputUnitRaw) && outputUnitRaw != null)
+            {
+                if (outputUnitRaw is not int outputUnitId || !outputUnitIds.Contains(outputUnitId))
+                {
+                    isRowValid = false;
+                    var msg = "Đơn vị tính không tồn tại trong hệ thống";
+                    errorsToSave.Add(new ImportErrorLog { ImportBatchId = batchId, RowNumber = stag.RowNumber, ColumnName = "Đơn vị tính", ErrorCode = "INVALID_FK", ErrorMessage = msg, Severity = 1, CreatedAt = DateTime.UtcNow });
+                    rowErrors.Add(msg);
+                }
+            }
+
+            if (rowData.TryGetValue("ExportCategoryId", out var exportCategoryRaw) && exportCategoryRaw != null)
+            {
+                if (exportCategoryRaw is not int exportCategoryId || !exportCategoryIds.Contains(exportCategoryId))
+                {
+                    isRowValid = false;
+                    var msg = "Nhóm mặt hàng xuất khẩu không tồn tại trong hệ thống";
+                    errorsToSave.Add(new ImportErrorLog { ImportBatchId = batchId, RowNumber = stag.RowNumber, ColumnName = "Nhóm mặt hàng xuất khẩu", ErrorCode = "INVALID_FK", ErrorMessage = msg, Severity = 1, CreatedAt = DateTime.UtcNow });
+                    rowErrors.Add(msg);
+                }
+            }
+
             var vCodeObj = rowData.GetValueOrDefault("VillageCode");
             var vCode = vCodeObj?.ToString();
             
             if (!string.IsNullOrWhiteSpace(vCode))
             {
                 stag.ParsedVillageCode = vCode;
-                bool exists = existingVillages.ContainsKey(vCode);
-                
-                if (importMode == "INSERT_ONLY" && exists)
+                bool exists = existingVillages.TryGetValue(vCode, out var existingVillage);
+
+                if (isMonthly)
                 {
-                    isRowValid = false;
-                    var msg = "Làng nghề đã tồn tại";
-                    errorsToSave.Add(new ImportErrorLog { ImportBatchId = batchId, RowNumber = stag.RowNumber, ErrorMessage = msg, Severity = 1, CreatedAt = DateTime.UtcNow });
-                    rowErrors.Add(msg);
-                }
-                else if (importMode == "UPDATE_ONLY" && !exists)
-                {
-                    isRowValid = false;
-                    var msg = "Không tìm thấy làng nghề";
-                    errorsToSave.Add(new ImportErrorLog { ImportBatchId = batchId, RowNumber = stag.RowNumber, ErrorMessage = msg, Severity = 1, CreatedAt = DateTime.UtcNow });
-                    rowErrors.Add(msg);
-                }
-                
-                // ===== Kiểm tra quyền theo địa bàn (Data Scope Isolation) =====
-                if (_currentUserService.DataScope == 2)
-                {
-                    // Tỉnh: mã làng nghề phải bắt đầu bằng mã tỉnh của user
-                    if (userProvinceCode != null && !vCode.StartsWith(userProvinceCode))
+                    // MONTHLY: chỉ cập nhật/tạo metric cho làng nghề đã tồn tại và thuộc quyền quản lý.
+                    if (!exists)
                     {
                         isRowValid = false;
-                        var msg = "Làng nghề không thuộc thẩm quyền quản lý";
+                        var msg = "Không tìm thấy làng nghề để cập nhật chỉ tiêu";
                         errorsToSave.Add(new ImportErrorLog { ImportBatchId = batchId, RowNumber = stag.RowNumber, ErrorMessage = msg, Severity = 1, CreatedAt = DateTime.UtcNow });
                         rowErrors.Add(msg);
                     }
+                    else
+                    {
+                        var reportPeriod = rowData.GetValueOrDefault("ReportPeriod")?.ToString()?.Trim();
+                        if (string.IsNullOrWhiteSpace(reportPeriod))
+                        {
+                            isRowValid = false;
+                            var msg = "Kỳ báo cáo không được để trống";
+                            errorsToSave.Add(new ImportErrorLog { ImportBatchId = batchId, RowNumber = stag.RowNumber, ErrorMessage = msg, Severity = 1, CreatedAt = DateTime.UtcNow });
+                            rowErrors.Add(msg);
+                        }
+                        else if (!monthlyMetricKeys.Add($"{existingVillage!.Id}|{reportPeriod}"))
+                        {
+                            isRowValid = false;
+                            var msg = $"Trùng kỳ báo cáo {reportPeriod} của làng nghề trong file";
+                            errorsToSave.Add(new ImportErrorLog { ImportBatchId = batchId, RowNumber = stag.RowNumber, ErrorMessage = msg, Severity = 1, CreatedAt = DateTime.UtcNow });
+                            rowErrors.Add(msg);
+                        }
+
+                        if (!regionParentById.TryGetValue(existingVillage!.RegionId, out var provinceId) || provinceId == null)
+                        {
+                            isRowValid = false;
+                            var msg = "Làng nghề chưa xác định được tỉnh/thành phố";
+                            errorsToSave.Add(new ImportErrorLog { ImportBatchId = batchId, RowNumber = stag.RowNumber, ErrorMessage = msg, Severity = 1, CreatedAt = DateTime.UtcNow });
+                            rowErrors.Add(msg);
+                        }
+
+                        try
+                        {
+                            await _villageOwnershipService.ValidateVillageAccessAsync(existingVillage!.Id, ct);
+                        }
+                        catch (BusinessException ex)
+                        {
+                            isRowValid = false;
+                            errorsToSave.Add(new ImportErrorLog { ImportBatchId = batchId, RowNumber = stag.RowNumber, ErrorCode = "FORBIDDEN", ErrorMessage = ex.Message, Severity = 1, CreatedAt = DateTime.UtcNow });
+                            rowErrors.Add(ex.Message);
+                        }
+                    }
                 }
-                else if (_currentUserService.DataScope == 3)
+                else
                 {
-                    // Xã: RegionId (đã resolve từ Code) phải trùng khớp chính xác với xã của user
-                    var resolvedRegionId = rowData.TryGetValue("RegionId", out var regionRaw) && regionRaw is int rid ? rid : (int?)null;
-                    if (!_currentUserService.RegionId.HasValue || resolvedRegionId != _currentUserService.RegionId.Value)
+                    if (importMode == "INSERT_ONLY" && exists)
                     {
                         isRowValid = false;
-                        var msg = "Làng nghề không thuộc xã/phường quản lý";
+                        var msg = "Làng nghề đã tồn tại";
                         errorsToSave.Add(new ImportErrorLog { ImportBatchId = batchId, RowNumber = stag.RowNumber, ErrorMessage = msg, Severity = 1, CreatedAt = DateTime.UtcNow });
                         rowErrors.Add(msg);
+                    }
+                    else if (importMode == "UPDATE_ONLY" && !exists)
+                    {
+                        isRowValid = false;
+                        var msg = "Không tìm thấy làng nghề";
+                        errorsToSave.Add(new ImportErrorLog { ImportBatchId = batchId, RowNumber = stag.RowNumber, ErrorMessage = msg, Severity = 1, CreatedAt = DateTime.UtcNow });
+                        rowErrors.Add(msg);
+                    }
+
+                    // Cập nhật làng nghề hiện có: kiểm tra quyền sở hữu qua service.
+                    if (exists)
+                    {
+                        try
+                        {
+                            await _villageOwnershipService.ValidateVillageAccessAsync(existingVillage!.Id, ct);
+                        }
+                        catch (BusinessException ex)
+                        {
+                            isRowValid = false;
+                            errorsToSave.Add(new ImportErrorLog { ImportBatchId = batchId, RowNumber = stag.RowNumber, ErrorCode = "FORBIDDEN", ErrorMessage = ex.Message, Severity = 1, CreatedAt = DateTime.UtcNow });
+                            rowErrors.Add(ex.Message);
+                        }
+                    }
+
+                    // ===== Kiểm tra quyền theo địa bàn (Data Scope Isolation) =====
+                    if (_currentUserService.DataScope == 2)
+                    {
+                        // Tỉnh: mã làng nghề phải bắt đầu bằng mã tỉnh của user
+                        if (userProvinceCode != null && !vCode.StartsWith(userProvinceCode))
+                        {
+                            isRowValid = false;
+                            var msg = "Làng nghề không thuộc thẩm quyền quản lý";
+                            errorsToSave.Add(new ImportErrorLog { ImportBatchId = batchId, RowNumber = stag.RowNumber, ErrorMessage = msg, Severity = 1, CreatedAt = DateTime.UtcNow });
+                            rowErrors.Add(msg);
+                        }
+
+                        // Địa bàn đích (nếu có) phải thuộc tỉnh của user — không chỉ dựa vào tiền tố mã làng nghề.
+                        var resolvedRegionId = rowData.TryGetValue("RegionId", out var regionRaw) && regionRaw is int rid ? rid : (int?)null;
+                        if (resolvedRegionId.HasValue)
+                        {
+                            var belongsToProvince = _currentUserService.RegionId.HasValue
+                                && regionParentById.TryGetValue(resolvedRegionId.Value, out var parentId)
+                                && parentId == _currentUserService.RegionId.Value;
+
+                            if (!belongsToProvince)
+                            {
+                                isRowValid = false;
+                                var msg = "Địa bàn của làng nghề không thuộc tỉnh quản lý";
+                                errorsToSave.Add(new ImportErrorLog { ImportBatchId = batchId, RowNumber = stag.RowNumber, ErrorMessage = msg, Severity = 1, CreatedAt = DateTime.UtcNow });
+                                rowErrors.Add(msg);
+                            }
+                        }
+                    }
+                    else if (_currentUserService.DataScope == 3)
+                    {
+                        // Xã: RegionId (đã resolve từ Code) phải trùng khớp chính xác với xã của user
+                        var resolvedRegionId = rowData.TryGetValue("RegionId", out var regionRaw) && regionRaw is int rid ? rid : (int?)null;
+                        if (!_currentUserService.RegionId.HasValue || resolvedRegionId != _currentUserService.RegionId.Value)
+                        {
+                            isRowValid = false;
+                            var msg = "Làng nghề không thuộc xã/phường quản lý";
+                            errorsToSave.Add(new ImportErrorLog { ImportBatchId = batchId, RowNumber = stag.RowNumber, ErrorMessage = msg, Severity = 1, CreatedAt = DateTime.UtcNow });
+                            rowErrors.Add(msg);
+                        }
                     }
                 }
             }
@@ -451,8 +617,46 @@ public class ExcelImportService : IExcelImportService
             
             trackedVillages.TryGetValue(vCode, out var existing);
             
-            if (importMode == "INSERT_ONLY" && existing != null) { continue; }
-            if (importMode == "UPDATE_ONLY" && existing == null) { continue; }
+            if (importMode == "INSERT_ONLY" && existing != null && !isMonthly) { continue; }
+            if (importMode == "UPDATE_ONLY" && existing == null && !isMonthly) { continue; }
+
+            if (isMonthly)
+            {
+                // MONTHLY: ghi số liệu vào bảng metric định kỳ (UPSERT theo làng nghề + kỳ báo cáo).
+                var village = existingVillages[vCode];
+                var reportPeriod = rowData.GetValueOrDefault("ReportPeriod")?.ToString()?.Trim() ?? string.Empty;
+                var provinceId = regionParentById[village.RegionId]!.Value;
+
+                var metric = await _context.VillagePeriodicMetrics
+                    .FirstOrDefaultAsync(m => m.CraftVillageId == village.Id && m.ReportPeriod == reportPeriod, ct);
+
+                if (metric == null)
+                {
+                    metric = new Domain.Entities.VillagePeriodicMetric
+                    {
+                        CraftVillageId = village.Id,
+                        CommuneId = village.RegionId,
+                        ProvinceId = provinceId,
+                        ReportPeriod = reportPeriod,
+                        PeriodType = ResolveMonthlyPeriodType(reportPeriod),
+                        ImportBatchId = batchId,
+                        ImportedAt = DateTime.UtcNow,
+                    };
+                    _context.VillagePeriodicMetrics.Add(metric);
+                }
+
+                metric.Revenue = ToDecimal(rowData.GetValueOrDefault("Revenue"));
+                metric.TotalLabor = ToInt32(rowData.GetValueOrDefault("TotalLabor"));
+                metric.HouseholdCount = ToInt32(rowData.GetValueOrDefault("HouseholdCount"));
+                metric.Output = ToNullableDecimal(rowData.GetValueOrDefault("Output"));
+                metric.GrowthRate = ToNullableDecimal(rowData.GetValueOrDefault("GrowthRate"));
+
+                stag.PersistedEntityId = village.Id;
+                stag.ValidationStatus = 3;
+                stag.PersistedAt = DateTime.UtcNow;
+                successRows++;
+                continue;
+            }
             
             if (existing != null)
             {
@@ -512,6 +716,16 @@ public class ExcelImportService : IExcelImportService
 
     public async Task<List<ImportPreviewRowDto>> PreviewAsync(Guid batchId, CancellationToken ct)
     {
+        var history = await _context.ImportHistories
+            .AsNoTracking()
+            .Include(x => x.UploadedByRegion)
+            .FirstOrDefaultAsync(x => x.Id == batchId, ct);
+
+        if (history == null)
+            throw new NotFoundException("ImportHistory", batchId);
+
+        ImportAccessGuard.EnsureCanAccessBatch(history, _currentUserService);
+
         var stags = await _context.RawImportStagings
             .AsNoTracking()
             .Where(x => x.ImportBatchId == batchId)
@@ -544,7 +758,10 @@ public class ExcelImportService : IExcelImportService
                 {
                     errors = JsonSerializer.Deserialize<List<string>>(stag.ValidationErrors) ?? new List<string>();
                 }
-                catch { }
+                catch (JsonException ex)
+                {
+                    _logger.LogWarning(ex, "Không đọc được ValidationErrors của dòng {RowNumber} (batch {BatchId})", stag.RowNumber, batchId);
+                }
             }
             
             result.Add(new ImportPreviewRowDto(stag.RowNumber, vCode, vName, stag.ValidationStatus, errors));
@@ -589,7 +806,10 @@ public class ExcelImportService : IExcelImportService
                     }
                     prop.SetValue(village, convertedValue);
                 }
-                catch { }
+                catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException or ArgumentException)
+                {
+                    _logger.LogWarning(ex, "Không gán được giá trị cột {PropertyName} cho làng nghề {VillageCode}", propertyName, village.VillageCode);
+                }
             }
         }
     }
@@ -608,8 +828,9 @@ public class ExcelImportService : IExcelImportService
                 _ => value
             };
         }
-        catch
+        catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException)
         {
+            _logger.LogWarning(ex, "Không parse được giá trị '{Value}' theo kiểu {DataType}", value, dataType);
             return null;
         }
     }
@@ -628,4 +849,44 @@ public class ExcelImportService : IExcelImportService
     {
         return fieldName is "RegionId" or "ClassificationId" or "VillageTypeId" or "IndustryGroupId";
     }
+
+    /// <summary>
+    /// Suy ra PeriodType từ kỳ báo cáo: YYYY-MM→4 (Tháng), YYYY-Qn→2 (Quý), YYYY-Hn→3 (6 tháng), YYYY→1 (Năm).
+    /// </summary>
+    private static byte ResolveMonthlyPeriodType(string reportPeriod)
+    {
+        var value = reportPeriod.Trim();
+        if (Regex.IsMatch(value, @"^\d{4}-\d{2}$"))
+            return 4;
+        if (Regex.IsMatch(value, @"^\d{4}-Q[1-4]$", RegexOptions.IgnoreCase))
+            return 2;
+        if (Regex.IsMatch(value, @"^\d{4}-H[12]$", RegexOptions.IgnoreCase))
+            return 3;
+        if (Regex.IsMatch(value, @"^\d{4}$"))
+            return 1;
+        return 4;
+    }
+
+    private static decimal ToDecimal(object? value) => value switch
+    {
+        decimal decimalValue => decimalValue,
+        int intValue => intValue,
+        long longValue => longValue,
+        double doubleValue => (decimal)doubleValue,
+        JsonElement element when element.ValueKind == JsonValueKind.Number => element.GetDecimal(),
+        _ => 0m,
+    };
+
+    private static decimal? ToNullableDecimal(object? value)
+        => value == null ? null : ToDecimal(value);
+
+    private static int ToInt32(object? value) => value switch
+    {
+        int intValue => intValue,
+        long longValue => (int)longValue,
+        decimal decimalValue => (int)decimalValue,
+        double doubleValue => (int)doubleValue,
+        JsonElement element when element.ValueKind == JsonValueKind.Number => element.GetInt32(),
+        _ => 0,
+    };
 }

@@ -17,11 +17,11 @@ public class VillageOwnershipService : IVillageOwnershipService
 
     public async Task ValidateCreateAsync(int regionId, string villageCode, CancellationToken ct)
     {
-        var dataScope = _currentUser.DataScope;
+        var dataScope = ResolveDataScope();
         var userRegionId = _currentUser.RegionId;
-        
+
         // TW: không check
-        if (dataScope == 1 || dataScope == null) return;
+        if (dataScope == 1) return;
         
         // Lấy region đích
         var region = await _context.Regions.AsNoTracking()
@@ -72,10 +72,10 @@ public class VillageOwnershipService : IVillageOwnershipService
 
     public async Task ValidateVillageAccessAsync(int craftVillageId, CancellationToken ct)
     {
-        var dataScope = _currentUser.DataScope;
+        var dataScope = ResolveDataScope();
         var userRegionId = _currentUser.RegionId;
 
-        if (dataScope == null || dataScope == 1) return;
+        if (dataScope == 1) return;
 
         var village = await _context.CraftVillages
             .AsNoTracking()
@@ -87,7 +87,8 @@ public class VillageOwnershipService : IVillageOwnershipService
 
         if (dataScope == 2) // Tỉnh
         {
-            if (village.Region == null || village.Region.ParentId != userRegionId)
+            // Thiếu RegionId hoặc xã "mồ côi" (ParentId null) đều không được coi là khớp.
+            if (!userRegionId.HasValue || village.Region?.ParentId is null || village.Region.ParentId != userRegionId)
                 throw new BusinessException("Bạn không có quyền truy cập làng nghề này");
         }
         else if (dataScope == 3) // Xã
@@ -96,5 +97,19 @@ public class VillageOwnershipService : IVillageOwnershipService
                 throw new BusinessException("Bạn không có quyền truy cập làng nghề này");
         }
     }
-}
 
+    /// <summary>
+    /// Đọc DataScope và chặn fail-closed khi thiếu/không hợp lệ (thay vì coi như TW).
+    /// </summary>
+    private int ResolveDataScope()
+    {
+        var dataScope = _currentUser.DataScope;
+        if (dataScope is null)
+            throw new BusinessException("Không xác định được phạm vi dữ liệu (DataScope) của tài khoản đang đăng nhập");
+
+        if (dataScope is not (1 or 2 or 3))
+            throw new BusinessException("Phạm vi dữ liệu (DataScope) không hợp lệ");
+
+        return dataScope.Value;
+    }
+}

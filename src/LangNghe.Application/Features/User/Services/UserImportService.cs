@@ -9,6 +9,7 @@ using LangNghe.Domain.Entities;
 using LangNghe.Domain.Exceptions;
 using LangNghe.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using RegionEntity = LangNghe.Domain.Entities.Region;
 
 namespace LangNghe.Application.Features.User.Services;
 
@@ -138,20 +139,121 @@ public class UserImportService : IUserImportService
         return new UserImportResultDto(validation.Count, importedRows, updatedRows, errors.Count, errors.Count, errors);
     }
 
-    public byte[] CreateTemplate()
+    /// <summary>
+    /// Sinh file Excel mẫu import người dùng với dữ liệu mẫu nằm trong phạm vi quản lý của user hiện tại.
+    /// Giữ nguyên sheet "Users" và 8 cột header để tương thích parser.
+    /// </summary>
+    public async Task<byte[]> CreateTemplateAsync(CancellationToken cancellationToken)
     {
+        var dataScope = _currentUser.DataScope;
+
+        // Fail-closed: không xác định được phạm vi thì không sinh dữ liệu.
+        if (dataScope is null)
+            throw new BusinessException("Không xác định được phạm vi dữ liệu (DataScope) của tài khoản đang đăng nhập");
+        if (dataScope is not (1 or 2 or 3))
+            throw new BusinessException("Phạm vi dữ liệu (DataScope) không hợp lệ");
+
+        var userRegionId = _currentUser.RegionId;
+        var regionQuery = _context.Regions.AsNoTracking().Where(x => x.IsActive);
+        var sampleRegions = new List<RegionEntity>();
+
+        if (dataScope == 1)
+        {
+            // TW: 1 tỉnh + 2 xã thật.
+            sampleRegions.AddRange(await regionQuery
+                .Where(x => x.LevelType == 1)
+                .OrderBy(x => x.RegionCode)
+                .Take(1)
+                .ToListAsync(cancellationToken));
+
+            sampleRegions.AddRange(await regionQuery
+                .Where(x => x.LevelType == 2)
+                .OrderBy(x => x.RegionCode)
+                .Take(2)
+                .ToListAsync(cancellationToken));
+        }
+        else
+        {
+            if (!userRegionId.HasValue)
+                throw new BusinessException("Tài khoản chưa được gán địa bàn (RegionId)");
+
+            sampleRegions = dataScope == 2
+                // Tỉnh: các xã thuộc tỉnh mình.
+                ? await regionQuery
+                    .Where(x => x.LevelType == 2 && x.ParentId == userRegionId.Value)
+                    .OrderBy(x => x.RegionCode)
+                    .Take(3)
+                    .ToListAsync(cancellationToken)
+                // Xã: chỉ đúng xã của mình.
+                : await regionQuery
+                    .Where(x => x.Id == userRegionId.Value)
+                    .Take(1)
+                    .ToListAsync(cancellationToken);
+        }
+
+        if (sampleRegions.Count == 0)
+            throw new BusinessException("Không tìm thấy địa bàn nào trong phạm vi quản lý để sinh file mẫu");
+
+        var roleCodes = await _context.Roles
+            .AsNoTracking()
+            .Where(x => x.IsActive)
+            .Select(x => x.Code)
+            .ToListAsync(cancellationToken);
+
+        var takenUsernames = await _context.Users
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(x => x.Username.StartsWith("sample_"))
+            .Select(x => x.Username)
+            .ToListAsync(cancellationToken);
+        var usedUsernames = new HashSet<string>(takenUsernames, StringComparer.OrdinalIgnoreCase);
+
         using var workbook = new XLWorkbook();
         var sheet = workbook.Worksheets.Add("Users");
         for (var i = 0; i < Headers.Length; i++) sheet.Cell(1, i + 1).Value = Headers[i];
         sheet.Row(1).Style.Font.Bold = true;
         sheet.Row(1).Style.Fill.BackgroundColor = XLColor.LightBlue;
-        var examples = new object?[,] {
-            { "xa_test", "ChangeMe123", "Cán bộ xã", "xa@example.com", "0912345678", "3", "00004", "XA_CB" },
-            { "so_nn_test", "ChangeMe123", "Sở Nông nghiệp", "so@example.com", "0987654321", "2", "01", "SO_NN,VIEWER_TINH" },
-            { "tw_test", "ChangeMe123", "Quản trị thử nghiệm", "tw@example.com", "0901234567", "1", "", "VIEWER_TW" }
-        };
-        for (var row = 0; row < examples.GetLength(0); row++)
-            for (var column = 0; column < examples.GetLength(1); column++) sheet.Cell(row + 2, column + 1).Value = examples[row, column]?.ToString() ?? string.Empty;
+
+        var rowIndex = 0;
+        foreach (var region in sampleRegions)
+        {
+            var isProvince = region.LevelType == 1;
+            var rowDataScope = isProvince ? "2" : "3";
+            var preferredRole = isProvince ? "SO_NN" : "XA_CB";
+            var roleCode = roleCodes.FirstOrDefault(code => string.Equals(code, preferredRole, StringComparison.OrdinalIgnoreCase))
+                ?? roleCodes.FirstOrDefault()
+                ?? preferredRole;
+
+            var baseUsername = $"sample_{(isProvince ? "tinh" : "xa")}_{region.RegionCode}";
+            var username = baseUsername;
+            var suffix = 2;
+            while (!usedUsernames.Add(username))
+                username = $"{baseUsername}_{suffix++}";
+
+            var rowValues = new object?[]
+            {
+                username,
+                "ChangeMe123",
+                isProvince ? $"Cán bộ Sở NN {region.Name}" : $"Cán bộ xã {region.Name}",
+                $"{username}@example.com",
+                isProvince ? "0987654321" : "0912345678",
+                rowDataScope,
+                region.RegionCode,
+                roleCode,
+            };
+
+            for (var column = 0; column < rowValues.Length; column++)
+            {
+                var cell = sheet.Cell(rowIndex + 2, column + 1);
+                // Username (cột 1) và RegionCode (cột 7) giữ dạng Text để không mất số 0 đầu.
+                if (column is 0 or 6)
+                    cell.Style.NumberFormat.Format = "@";
+                cell.Value = rowValues[column]?.ToString() ?? string.Empty;
+            }
+
+            rowIndex++;
+        }
+
         sheet.Columns().AdjustToContents();
         sheet.Column(2).Width = 18;
         using var stream = new MemoryStream();
@@ -164,10 +266,19 @@ public class UserImportService : IUserImportService
         var usernames = rows.Select(x => x.Username.Trim().ToLowerInvariant()).Where(x => x.Length > 0).Distinct().ToList();
         var users = await _context.Users.IgnoreQueryFilters().AsNoTracking().Where(x => usernames.Contains(x.Username.ToLower())).Select(x => x.Username).ToListAsync(cancellationToken);
         var existingUsers = users.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var regionRows = await _context.Regions.AsNoTracking().Where(x => x.IsActive).Select(x => new { x.Id, x.RegionCode }).ToListAsync(cancellationToken);
+        // ===== Quyền của người thao tác (fail-closed) =====
+        var operatorScope = ResolveOperatorScope();
+        var operatorRegionId = _currentUser.RegionId;
+        if (operatorScope != 1 && !operatorRegionId.HasValue)
+            throw new BusinessException("Tài khoản chưa được gán địa bàn (RegionId) nên không thể import người dùng");
+
+        var regionRows = await _context.Regions.AsNoTracking().Where(x => x.IsActive)
+            .Select(x => new { x.Id, x.RegionCode, x.ParentId }).ToListAsync(cancellationToken);
         var regions = regionRows.ToDictionary(x => x.RegionCode, x => x.Id, StringComparer.OrdinalIgnoreCase);
-        var roleRows = await _context.Roles.AsNoTracking().Where(x => x.IsActive).Select(x => new { x.Id, x.Code }).ToListAsync(cancellationToken);
-        var roles = roleRows.ToDictionary(x => x.Code, x => x.Id, StringComparer.OrdinalIgnoreCase);
+        var regionParentById = regionRows.ToDictionary(x => x.Id, x => x.ParentId);
+        var roleRows = await _context.Roles.AsNoTracking().Where(x => x.IsActive)
+            .Select(x => new { x.Id, x.Code, x.Level }).ToListAsync(cancellationToken);
+        var roles = roleRows.ToDictionary(x => x.Code, x => new RoleInfo(x.Id, x.Level), StringComparer.OrdinalIgnoreCase);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var result = new List<ValidatedRow>();
 
@@ -197,14 +308,43 @@ public class UserImportService : IUserImportService
                 if (regions.TryGetValue(regionCode, out var foundRegion)) regionId = foundRegion;
                 else errors.Add("RegionCode không tồn tại");
             }
+
+            // ===== Chống nâng quyền / thao tác ngoài địa bàn của người import =====
+            if (operatorScope != 1 && dataScope is >= 1 and <= 3)
+            {
+                if (dataScope < operatorScope)
+                    errors.Add("Không được import người dùng có phạm vi quản lý cao hơn tài khoản hiện tại");
+
+                if (regionId.HasValue)
+                {
+                    var inScope = operatorScope == 2
+                        ? regionId.Value == operatorRegionId
+                          || (regionParentById.TryGetValue(regionId.Value, out var parentId) && parentId == operatorRegionId)
+                        : regionId.Value == operatorRegionId;
+
+                    if (!inScope)
+                        errors.Add("Địa bàn của người dùng không thuộc phạm vi quản lý");
+                }
+            }
             if (!string.IsNullOrWhiteSpace(row.Email) && !IsValidEmail(row.Email)) errors.Add("Email không hợp lệ");
             if (!string.IsNullOrWhiteSpace(row.Phone) && !System.Text.RegularExpressions.Regex.IsMatch(row.Phone.Trim(), "^(0|\\+84)[3|5|7|8|9][0-9]{8}$")) errors.Add("Số điện thoại không hợp lệ");
             var roleCodes = SplitCodes(row.RoleCodes);
             var roleIds = new List<int>();
             foreach (var roleCode in roleCodes)
             {
-                if (!roles.TryGetValue(roleCode, out var roleId)) errors.Add($"RoleCode không tồn tại: {roleCode}");
-                else roleIds.Add(roleId);
+                if (!roles.TryGetValue(roleCode, out var roleInfo))
+                {
+                    errors.Add($"RoleCode không tồn tại: {roleCode}");
+                    continue;
+                }
+
+                if (operatorScope != 1 && roleInfo.Level < operatorScope)
+                {
+                    errors.Add($"Không được gán vai trò cấp cao hơn tài khoản hiện tại: {roleCode}");
+                    continue;
+                }
+
+                roleIds.Add(roleInfo.Id);
             }
             var dataScopeName = dataScope switch { 1 => "Toàn quốc", 2 => "Tỉnh", 3 => "Xã", _ => row.DataScope };
             result.Add(new ValidatedRow(row, regionId, roleIds, errors, new UserImportRowDto(row.RowNumber, username, NullIfEmpty(row.FullName), dataScopeName, regionCode, roleCodes, errors.Count == 0, errors)));
@@ -242,6 +382,20 @@ public class UserImportService : IUserImportService
     private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     private static List<string> SplitCodes(string value) => value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
+
+    /// <summary>Đọc DataScope của người thao tác, chặn fail-closed khi thiếu/không hợp lệ.</summary>
+    private int ResolveOperatorScope()
+    {
+        var dataScope = _currentUser.DataScope;
+        if (dataScope is null)
+            throw new BusinessException("Không xác định được phạm vi dữ liệu (DataScope) của tài khoản đang đăng nhập");
+        if (dataScope is not (1 or 2 or 3))
+            throw new BusinessException("Phạm vi dữ liệu (DataScope) không hợp lệ");
+        return dataScope.Value;
+    }
+
     private sealed record RawRow(int RowNumber, string Username, string Password, string FullName, string Email, string Phone, string DataScope, string RegionCode, string RoleCodes);
+    private sealed record RoleInfo(int Id, byte Level);
+
     private sealed record ValidatedRow(RawRow Row, int? RegionId, List<int> RoleIds, List<string> Errors, UserImportRowDto Preview) { public bool IsValid => Errors.Count == 0; }
 }

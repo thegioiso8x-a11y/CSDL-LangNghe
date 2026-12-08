@@ -20,7 +20,9 @@ public class AuditLogInterceptor : SaveChangesInterceptor
 {
     private readonly ICurrentUserService _currentUser;
     private readonly IHttpContextInfo _httpContextInfo;
+    private readonly List<PendingEntityId> _pendingEntityIds = new();
     private bool _isCapturing;
+    private bool _isApplyingDeferredEntityIds;
 
     public AuditLogInterceptor(ICurrentUserService currentUser, IHttpContextInfo httpContextInfo)
     {
@@ -43,6 +45,104 @@ public class AuditLogInterceptor : SaveChangesInterceptor
         return base.SavingChangesAsync(eventData, result, cancellationToken);
     }
 
+    public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
+    {
+        ApplyDeferredEntityIds(eventData.Context);
+        return base.SavedChanges(eventData, result);
+    }
+
+    public override async ValueTask<int> SavedChangesAsync(
+        SaveChangesCompletedEventData eventData,
+        int result,
+        CancellationToken cancellationToken = default)
+    {
+        await ApplyDeferredEntityIdsAsync(eventData.Context, cancellationToken);
+        return await base.SavedChangesAsync(eventData, result, cancellationToken);
+    }
+
+    public override void SaveChangesFailed(DbContextErrorEventData eventData)
+    {
+        _pendingEntityIds.Clear();
+        base.SaveChangesFailed(eventData);
+    }
+
+    public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default)
+    {
+        _pendingEntityIds.Clear();
+        return base.SaveChangesFailedAsync(eventData, cancellationToken);
+    }
+
+    /// <summary>
+    /// Với entity mới thêm, khóa chính do DB sinh chỉ có sau khi SaveChanges hoàn tất.
+    /// Vì vậy EntityId được vá lại ở đây (sau khi đã có khóa thật) thay vì lưu giá trị tạm.
+    /// </summary>
+    private void ApplyDeferredEntityIds(DbContext? context)
+    {
+        if (!TryResolveDeferredEntityIds(context, out var hasChanges))
+        {
+            return;
+        }
+
+        if (hasChanges)
+        {
+            // Chỉ còn các bản ghi AuditLog thay đổi (đã bị CaptureAuditLogs bỏ qua) nên không sinh audit mới.
+            context!.SaveChanges();
+        }
+    }
+
+    private async Task ApplyDeferredEntityIdsAsync(DbContext? context, CancellationToken cancellationToken)
+    {
+        if (!TryResolveDeferredEntityIds(context, out var hasChanges))
+        {
+            return;
+        }
+
+        if (hasChanges)
+        {
+            await context!.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    private bool TryResolveDeferredEntityIds(DbContext? context, out bool hasChanges)
+    {
+        hasChanges = false;
+
+        if (context == null || _pendingEntityIds.Count == 0 || _isApplyingDeferredEntityIds)
+        {
+            return false;
+        }
+
+        try
+        {
+            _isApplyingDeferredEntityIds = true;
+
+            foreach (var pending in _pendingEntityIds)
+            {
+                var realEntityId = GetEntityId(pending.Entry);
+                if (string.IsNullOrEmpty(realEntityId))
+                {
+                    continue;
+                }
+
+                var entityId = realEntityId.Length > 50 ? realEntityId.Substring(0, 50) : realEntityId;
+                if (pending.AuditLog.EntityId == entityId)
+                {
+                    continue;
+                }
+
+                pending.AuditLog.EntityId = entityId;
+                hasChanges = true;
+            }
+        }
+        finally
+        {
+            _pendingEntityIds.Clear();
+            _isApplyingDeferredEntityIds = false;
+        }
+
+        return true;
+    }
+
     private void CaptureAuditLogs(DbContext? context)
     {
         if (context == null || _isCapturing)
@@ -53,8 +153,10 @@ public class AuditLogInterceptor : SaveChangesInterceptor
         try
         {
             _isCapturing = true;
+            _pendingEntityIds.Clear();
 
             var auditEntries = new List<AuditLog>();
+            var pendingEntityIds = new List<PendingEntityId>();
             var entries = context.ChangeTracker.Entries().ToList();
 
             foreach (var entry in entries)
@@ -84,6 +186,14 @@ public class AuditLogInterceptor : SaveChangesInterceptor
                 };
 
                 var entityId = GetEntityId(entry);
+
+                // Entity mới thêm: khóa chính do DB sinh chưa tồn tại (CurrentValue là giá trị tạm âm).
+                // Để trống và vá lại EntityId sau khi SaveChanges hoàn tất.
+                var isDeferredEntityId = entry.State == EntityState.Added;
+                if (isDeferredEntityId)
+                {
+                    entityId = null;
+                }
 
                 var oldValues = new Dictionary<string, object?>();
                 var newValues = new Dictionary<string, object?>();
@@ -146,6 +256,11 @@ public class AuditLogInterceptor : SaveChangesInterceptor
                 };
 
                 auditEntries.Add(auditLog);
+
+                if (isDeferredEntityId)
+                {
+                    pendingEntityIds.Add(new PendingEntityId(auditLog, entry));
+                }
             }
 
             if (auditEntries.Count > 0)
@@ -158,6 +273,8 @@ public class AuditLogInterceptor : SaveChangesInterceptor
                 {
                     context.Set<AuditLog>().AddRange(auditEntries);
                 }
+
+                _pendingEntityIds.AddRange(pendingEntityIds);
             }
         }
         finally
@@ -214,4 +331,9 @@ public class AuditLogInterceptor : SaveChangesInterceptor
 
         return null;
     }
+
+    /// <summary>
+    /// Bản ghi audit của entity mới thêm, chờ vá EntityId bằng khóa chính thật sau khi SaveChanges.
+    /// </summary>
+    private sealed record PendingEntityId(AuditLog AuditLog, EntityEntry Entry);
 }

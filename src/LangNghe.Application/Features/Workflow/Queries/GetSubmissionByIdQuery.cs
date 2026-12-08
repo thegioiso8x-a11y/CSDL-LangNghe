@@ -38,19 +38,26 @@ public class GetSubmissionByIdQueryHandler : IRequestHandler<GetSubmissionByIdQu
         if (entity == null)
             throw new NotFoundException($"Không tìm thấy hồ sơ trình duyệt với định danh ({request.Id}).");
 
-        // Kiểm tra phân quyền theo địa bàn (DataScope) — chống IDOR.
+        // Kiểm tra phân quyền theo địa bàn (DataScope) — chống IDOR, fail-closed.
+        //  - Thiếu/không hợp lệ DataScope: từ chối.
         //  - TW (1): bỏ qua.
         //  - Tỉnh (2): hồ sơ phải thuộc Xã có Tỉnh mẹ = RegionId của user.
         //  - Xã (3): hồ sơ phải thuộc đúng Xã = RegionId của user.
         var dataScope = _currentUser.DataScope;
+        if (dataScope is null)
+            throw new BusinessException("Không xác định được phạm vi dữ liệu (DataScope) của tài khoản đang đăng nhập");
+        if (dataScope is not (1 or 2 or 3))
+            throw new BusinessException("Phạm vi dữ liệu (DataScope) không hợp lệ");
+
         if (dataScope == 2)
         {
-            if (entity.CraftVillage?.Region?.ParentId != _currentUser.RegionId)
+            var provinceId = entity.CraftVillage?.Region?.ParentId;
+            if (!_currentUser.RegionId.HasValue || provinceId is null || provinceId != _currentUser.RegionId)
                 throw new ForbiddenException("Bạn không có quyền xem hồ sơ của vùng này.");
         }
         else if (dataScope == 3)
         {
-            if (entity.CraftVillage?.RegionId != _currentUser.RegionId)
+            if (!_currentUser.RegionId.HasValue || entity.CraftVillage?.RegionId != _currentUser.RegionId)
                 throw new ForbiddenException("Bạn không có quyền xem hồ sơ của vùng này.");
         }
 

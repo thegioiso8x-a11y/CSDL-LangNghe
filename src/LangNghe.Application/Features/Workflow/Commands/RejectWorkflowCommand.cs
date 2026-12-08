@@ -46,7 +46,12 @@ public class RejectWorkflowCommandHandler : IRequestHandler<RejectWorkflowComman
         if (workflow.CurrentStatus != 1)
             throw new BusinessException("Chỉ có thể từ chối khi trạng thái là PendingProvince (1).");
 
-        if (workflow.CraftVillage?.Region?.ParentId != _currentUser.RegionId)
+        if (!_currentUser.RegionId.HasValue)
+            throw new ForbiddenException("Tài khoản cấp Tỉnh chưa được gán địa bàn nên không thể xử lý hồ sơ.");
+
+        // Địa bàn "mồ côi" (ParentId null) không được coi là khớp với RegionId null.
+        var villageProvinceId = workflow.CraftVillage?.Region?.ParentId;
+        if (villageProvinceId is null || villageProvinceId != _currentUser.RegionId)
             throw new ForbiddenException("Làng nghề không thuộc quản lý của Tỉnh này.");
 
         if (string.IsNullOrWhiteSpace(request.Dto.Reason))

@@ -73,7 +73,7 @@ public class SubmitWorkflowCommandHandler : IRequestHandler<SubmitWorkflowComman
             CraftVillageId = request.Dto.CraftVillageId,
             ReportPeriod = request.Dto.ReportPeriod,
             CurrentStatus = 1,
-            CreatedByXa = _currentUser.UserId ?? throw new UnauthorizedAccessException(),
+            CreatedByXa = _currentUser.UserId ?? throw new UnauthorizedException("Không xác định được người dùng hiện tại"),
             CreatedAt = System.DateTime.UtcNow,
             SentToProvinceAt = System.DateTime.UtcNow,
             Notes = request.Dto.Notes,

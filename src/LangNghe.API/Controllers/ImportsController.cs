@@ -89,8 +89,23 @@ public class ImportsController : ControllerBase
 
         using var stream = file.OpenReadStream();
         var result = await _excelImportService.ImportAsync(stream, file.FileName, file.Length, templateCode, importMode, ct);
-        
-        return Ok(ApiResponse<ImportResultDto>.Ok(result, "Import thành công"));
+
+        if (result.Status == ImportStatus.Failed)
+        {
+            var failureMessage = string.IsNullOrWhiteSpace(result.Message)
+                ? "Import thất bại do vượt ngưỡng lỗi cho phép"
+                : result.Message;
+
+            return Ok(new ApiResponse<ImportResultDto>
+            {
+                Success = false,
+                Data = result,
+                Message = failureMessage,
+                Errors = new List<string> { failureMessage }
+            });
+        }
+
+        return Ok(ApiResponse<ImportResultDto>.Ok(result, result.Message ?? "Import thành công"));
     }
 
     /// <summary>

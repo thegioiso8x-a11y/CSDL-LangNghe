@@ -3,6 +3,7 @@ namespace LangNghe.Application.Features.Import.Commands;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using LangNghe.Application.Features.Import.Services;
 using LangNghe.Domain.Exceptions;
 using LangNghe.Domain.Interfaces;
 using MediatR;
@@ -24,10 +25,13 @@ public class RollbackImportCommandHandler : IRequestHandler<RollbackImportComman
     public async Task<bool> Handle(RollbackImportCommand request, CancellationToken cancellationToken)
     {
         var history = await _context.ImportHistories
+            .Include(x => x.UploadedByRegion)
             .FirstOrDefaultAsync(x => x.Id == request.BatchId, cancellationToken);
 
         if (history == null)
             throw new NotFoundException(nameof(history), request.BatchId);
+
+        ImportAccessGuard.EnsureCanAccessBatch(history, _currentUserService);
 
         if (history.Status != 1) // 1 = Completed
             throw new BusinessException("Chỉ rollback batch đã Completed");
