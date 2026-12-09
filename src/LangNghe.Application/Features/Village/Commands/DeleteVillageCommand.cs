@@ -30,6 +30,17 @@ public class DeleteVillageCommandHandler : IRequestHandler<DeleteVillageCommand,
 
         await _ownershipService.ValidateVillageAccessAsync(entity.Id, cancellationToken);
 
+        var workflowsCount = await _context.SubmissionWorkflows
+            .CountAsync(w => w.CraftVillageId == request.Id, cancellationToken);
+        var draftsCount = await _context.VillageDrafts
+            .CountAsync(d => d.CraftVillageId == request.Id, cancellationToken);
+
+        if (workflowsCount > 0 || draftsCount > 0)
+        {
+            throw new BusinessException(
+                $"Không thể xóa làng nghề: đang có {workflowsCount} hồ sơ trình duyệt và {draftsCount} bản nháp liên quan. Vui lòng xử lý hoặc xóa các hồ sơ này trước.");
+        }
+
         var productsCount = await _context.Products.CountAsync(p => p.CraftVillageId == request.Id, cancellationToken);
         var artisansCount = await _context.Artisans.CountAsync(a => a.CraftVillageId == request.Id, cancellationToken);
         var metricsCount = await _context.VillagePeriodicMetrics.CountAsync(m => m.CraftVillageId == request.Id, cancellationToken);
