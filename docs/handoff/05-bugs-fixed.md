@@ -46,6 +46,18 @@
 | 42 | B4: call-site `NotFoundException` truyền message vào ctor `(name, key)` gây sai/lặp nội dung | Thêm ctor `NotFoundException(string message)` và chuẩn hóa call-site theo đúng `(name, key)` hoặc message đã format sẵn. |
 | 43 | B5 + Schema: dead code trong `VillageOwnershipService`; `CCI_Fact_Village` sai cú pháp trong `CSDL_LangNghe_Schema_Latest.sql` | Xóa nhánh `myProvince == null` bất khả đạt và `ThenInclude(r => r.Parent)` không dùng; sửa script thành `CREATE NONCLUSTERED COLUMNSTORE INDEX [CCI_Fact_Village] ON ...` (SQL Server 2022). |
 
+## Cập nhật sau danh mục 43 bug
+
+| Hạng mục | Trạng thái hiện tại |
+|---|---|
+| Fail-closed RBAC/IDOR | Bảo vệ import, workflow, query theo DataScope và ownership làng nghề; dữ liệu thiếu hoặc DataScope không hợp lệ không được mặc định cấp quyền TW. |
+| Audit identity | Nhận diện tác nhân audit nhất quán qua HTTP context; không phụ thuộc luồng cũ dễ mất user identity. |
+| FileHash | Import lưu SHA-256 để truy vết/tính nhất quán file đã xử lý; các test import kiểm tra hash. |
+| GIS feature flag | `GIS_MAP_ENABLED` điều khiển route `/map`, menu và landing page để có thể ẩn/hiện GIS an toàn. |
+| Validation chỉ tiêu | Kiểm tra giới hạn theo ràng buộc PeriodicMetric và tránh HTTP 500 khi dữ liệu form không hợp lệ. |
+| Xóa làng nghề | Command xóa bổ sung kiểm tra ràng buộc dữ liệu liên quan, tránh lỗi 500 do trạng thái con/trạng thái không hợp lệ. |
+| Test suite | Đã có unit, integration, security và E2E trong `tests/LangNghe.Tests/` cùng `tests/run_e2e_test.py`. |
+
 ## Nguyên tắc rút ra
 
 1. **KHÔNG share collection** giữa 2 navigation property → EF sinh shadow FK.

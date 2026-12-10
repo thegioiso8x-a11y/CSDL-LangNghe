@@ -118,8 +118,7 @@ LangNghe.sln
 │   ├── LangNghe.API/             # Controllers, Middleware, Program.cs, appsettings
 │   └── LangNghe.Jobs/            # Hangfire background jobs
 ├── tests/
-│   ├── LangNghe.UnitTests/       # Test business logic
-│   └── LangNghe.IntegrationTests/ # Test API + DB
+│   └── LangNghe.Tests/           # Unit, integration, security và E2E test suite
 ├── frontend/                      # React app
 │   ├── src/
 │   │   ├── components/           # Reusable components

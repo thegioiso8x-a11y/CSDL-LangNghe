@@ -46,8 +46,8 @@ src/
 ├── LangNghe.API/             (Controllers, Middleware)
 └── LangNghe.Jobs/            (Hangfire)
 tests/
-├── LangNghe.UnitTests/
-└── LangNghe.IntegrationTests/
+├── LangNghe.Tests/                 # Unit, integration, security và E2E tests
+└── run_e2e_test.py                 # E2E API script
 ```
 
 ## Convention

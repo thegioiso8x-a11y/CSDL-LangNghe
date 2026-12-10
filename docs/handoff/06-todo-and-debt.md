@@ -4,7 +4,7 @@
 
 - **NU1903/NU1902**: Không nâng cấp AutoMapper/Newtonsoft/Pkcs ở giai đoạn này để tránh rủi ro.
 - **Email notification**: Chờ SMTP server từ Bộ.
-- **UnitTests + IntegrationTests**: Chưa có.
+- **Kiểm thử**: Unit, integration, security và E2E đã có trong `tests/LangNghe.Tests/` và `tests/run_e2e_test.py`; còn cần duy trì trong CI và mở rộng theo nghiệp vụ mới.
 - **Đã xóa**: `DevMigrationController` trước khi bàn giao production.
 
 ## Tồn đọng nhẹ (đợt sau)

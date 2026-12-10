@@ -258,6 +258,7 @@ API integration:
 
 ### ✅ GIS (Bản đồ số) — Hoàn tất 100%
 
+- UI bản đồ được điều khiển bằng feature flag `GIS_MAP_ENABLED`; cấu hình hiện tại bật `/map` và các entry điểm GIS trên menu/landing page.
 - **GIS-1+2**: Entity có Latitude/Longitude; `NominatimGeocodingService`; API `POST /villages/{id}/geocode` và `POST /villages/geocode-address`; Rate limit 1.1s.
 - **GIS-3**: Trang `/map` hiển thị bản đồ toàn cảnh VN (center 106.299, 16.0, zoom 4.5), filter Tỉnh/Loại hình/Keyword, marker đỏ, popup thông tin.
 - **GIS-4**: `LocationPicker` trong Form Tạo/Sửa làng nghề; Nút "Tìm tọa độ tự động"; `BatchGeocodeJob` chạy Hangfire 1h sáng hàng ngày.

@@ -29,7 +29,7 @@
 - Submit: DataScope 1/2/3 (phụ thuộc VillageCreate policy), cần có Metric trước.
 - Approve: CHỈ DataScope=2 (Tỉnh), status phải là 1.
 - Reject: CHỈ DataScope=2 (Tỉnh), status phải là 1, reason bắt buộc.
-- Publish: CHỈ DataScope=1 (TW), status phải là 2.
+- Publish: DataScope=1 (TW) hoặc DataScope=2 (Tỉnh có quyền publish và chỉ trong tỉnh mình), status phải là 2.
 - Lưu ý: Test full flow cần cả admin (submit/publish) + user Tỉnh (approve/reject).
 
 ## 7. User test có sẵn trong DB
@@ -103,3 +103,26 @@
 - Khi tổng hợp (Agg), phải cộng dồn tất cả metrics **bất kể trạng thái `IsEffective`**.
 - Nếu lọc `IsEffective == 1` khi tổng hợp → tổng doanh thu/lao động sẽ bị thiếu (làng "không hiệu quả" vẫn có doanh thu/lao động thực tế).
 - `IsEffective` chỉ dùng để đếm số làng hiệu quả (chỉ tiêu riêng), KHÔNG dùng để loại dữ liệu khỏi tổng.
+
+## 22. Bảo mật phải fail-closed
+- Không mặc định thiếu DataScope hoặc claim không hợp lệ thành TW.
+- Import, workflow, export, dashboard và GetById đều phải kiểm tra phạm vi địa bàn.
+- Với thao tác Update/Delete, kiểm tra cả bản ghi hiện tại và vùng đích nếu có thay đổi địa bàn.
+
+## 23. Import phải truy vết file và kiểm tra quyền batch
+- Tính SHA-256 (`FileHash`) khi nhận file và lưu trong lịch sử import.
+- Kiểm tra quyền truy cập batch theo DataScope trước preview, rollback hoặc tải dữ liệu.
+- Không chỉ kiểm tra role; mọi luồng đọc/ghi batch còn phải fail-closed theo ownership.
+
+## 24. Audit phải gắn đúng tác nhân thực hiện
+- Lưu audit identity nhất quán trong request; không để identity rỗng hoặc ngầm suy ra sai user.
+- Kiểm tra old/new values và thao tác CUD; bỏ qua table hệ thống/import/Agg theo quy tắc đã định nghĩa.
+
+## 25. GIS phải có feature flag rõ ràng
+- UI `/map`, menu và landing page điều khiển bởi `GIS_MAP_ENABLED`.
+- Không ẩn logic backend/bảo mật; feature flag chỉ quyết định khả năng hiển thị frontend.
+- Tất cả thay đổi GIS vẫn giữ `window.maplibregl`, `minHeight: 400px` và `setTimeout(...resize(), 200)`.
+
+## 26. Validation và xóa dữ liệu không được trả HTTP 500
+- PeriodicMetric phải validate giới hạn ở tầng validator trước khi handler ghi dữ liệu.
+- Delete Village cần kiểm tra dữ liệu con/ràng buộc và trả lỗi nghiệp vụ rõ ràng thay vì để exception DB trở thành 500.
