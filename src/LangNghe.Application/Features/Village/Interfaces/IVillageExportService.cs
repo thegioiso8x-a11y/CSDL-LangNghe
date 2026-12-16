@@ -18,7 +18,8 @@ public interface IVillageExportService
 
     /// <summary>
     /// Báo cáo chi tiết danh sách làng nghề (Sheet 2: TH-LN-LNTT).
-    /// Cột: STT | Tỉnh/TP | Tên làng nghề | Địa chỉ (Xã/Phường) | Loại hình (LN/LNTT) | Nhóm ngành nghề | Năm công nhận.
+    /// Cột: STT | Mã LN | Tỉnh/TP | Tên làng nghề | Địa chỉ (Xã/Phường) | Mã Xã/Phường | Loại hình (LN/LNTT) | Nhóm ngành nghề | Năm công nhận.
+    /// Các cột mã được định dạng Text để giữ số 0 ở đầu.
     /// </summary>
     Task<byte[]> ExportDetailedAsync(VillageFilterDto filter, CancellationToken ct);
 

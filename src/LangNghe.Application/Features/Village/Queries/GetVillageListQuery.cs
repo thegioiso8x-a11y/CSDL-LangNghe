@@ -23,47 +23,8 @@ public class GetVillageListQueryHandler : IRequestHandler<GetVillageListQuery, P
     {
         var filter = request.Dto;
         var query = _context.CraftVillages.AsNoTracking().AsQueryable()
-            .ApplyDataScopeFilter(_currentUserService);
-
-        if (!string.IsNullOrWhiteSpace(filter.Keyword))
-        {
-            query = query.Where(v => v.Name.Contains(filter.Keyword) || v.VillageCode.Contains(filter.Keyword));
-        }
-
-        if (filter.ProvinceId.HasValue)
-        {
-            query = query.Where(v => v.Region != null && v.Region.ParentId == filter.ProvinceId);
-        }
-
-        if (filter.CommuneId.HasValue)
-        {
-            query = query.Where(v => v.RegionId == filter.CommuneId);
-        }
-
-        if (filter.VillageTypeId.HasValue)
-        {
-            query = query.Where(v => v.VillageTypeId == filter.VillageTypeId);
-        }
-
-        if (filter.IndustryGroupId.HasValue)
-        {
-            query = query.Where(v => v.IndustryGroupId == filter.IndustryGroupId);
-        }
-
-        if (filter.ClassificationId.HasValue)
-        {
-            query = query.Where(v => v.ClassificationId == filter.ClassificationId);
-        }
-
-        if (filter.Status.HasValue)
-        {
-            query = query.Where(v => v.Status == filter.Status);
-        }
-
-        if (filter.IsPublished.HasValue)
-        {
-            query = query.Where(v => v.IsPublished == filter.IsPublished);
-        }
+            .ApplyDataScopeFilter(_currentUserService)
+            .ApplyVillageFilters(filter);
 
         var totalItems = await query.CountAsync(cancellationToken);
 

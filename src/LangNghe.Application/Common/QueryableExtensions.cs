@@ -1,4 +1,5 @@
 using System.Linq;
+using LangNghe.Application.Features.Village.Dtos;
 using LangNghe.Domain.Entities;
 using LangNghe.Domain.Exceptions;
 using LangNghe.Domain.Interfaces;
@@ -12,23 +13,78 @@ namespace LangNghe.Application.Common;
 ///  - DataScope == 1 (TW): không lọc (thấy tất cả).
 ///  - DataScope == 2 (Tỉnh): chỉ dữ liệu thuộc các Xã có Tỉnh mẹ = RegionId của user.
 ///  - DataScope == 3 (Xã): chỉ dữ liệu thuộc đúng Xã = RegionId của user.
-///  - DataScope null hoặc ngoài 1/2/3: ném BusinessException, không trả dữ liệu.
+///  - DataScope null, ngoài 1/2/3 hoặc thiếu RegionId ở cấp Tỉnh/Xã: ném BusinessException, không trả dữ liệu.
 /// </summary>
 public static class QueryableExtensions
 {
+    /// <summary>
+    /// Áp dụng toàn bộ điều kiện lọc danh sách làng nghề giống hệt màn hình /villages.
+    /// Dùng chung cho GetList, GetStats và xuất Excel để tránh lệch số liệu giữa các luồng.
+    /// </summary>
+    public static IQueryable<CraftVillage> ApplyVillageFilters(
+        this IQueryable<CraftVillage> query,
+        VillageFilterDto filter)
+    {
+        if (!string.IsNullOrWhiteSpace(filter.Keyword))
+        {
+            var keyword = filter.Keyword.Trim();
+            query = query.Where(v => v.Name.Contains(keyword) || v.VillageCode.Contains(keyword));
+        }
+
+        if (filter.ProvinceId.HasValue)
+        {
+            query = query.Where(v => v.Region != null
+                && (v.Region.ParentId == filter.ProvinceId || v.RegionId == filter.ProvinceId));
+        }
+
+        if (filter.CommuneId.HasValue)
+        {
+            query = query.Where(v => v.RegionId == filter.CommuneId);
+        }
+
+        if (filter.VillageTypeId.HasValue)
+        {
+            query = query.Where(v => v.VillageTypeId == filter.VillageTypeId);
+        }
+
+        if (filter.IndustryGroupId.HasValue)
+        {
+            query = query.Where(v => v.IndustryGroupId == filter.IndustryGroupId);
+        }
+
+        if (filter.ClassificationId.HasValue)
+        {
+            query = query.Where(v => v.ClassificationId == filter.ClassificationId);
+        }
+
+        if (filter.Status.HasValue)
+        {
+            query = query.Where(v => v.Status == filter.Status);
+        }
+
+        if (filter.IsPublished.HasValue)
+        {
+            query = query.Where(v => v.IsPublished == filter.IsPublished);
+        }
+
+        return query;
+    }
+
     /// <summary>Áp dụng Data Scope cho danh sách Làng nghề.</summary>
     public static IQueryable<CraftVillage> ApplyDataScopeFilter(
         this IQueryable<CraftVillage> query,
         ICurrentUserService currentUserService)
     {
         var dataScope = ResolveDataScope(currentUserService);
-        var userRegionId = currentUserService.RegionId;
 
         if (dataScope == 1)
             return query;
 
+        var userRegionId = ResolveRequiredRegionId(currentUserService, dataScope);
+
         if (dataScope == 2)
-            return query.Where(x => x.Region != null && x.Region.ParentId == userRegionId);
+            return query.Where(x => x.Region != null
+                && (x.Region.ParentId == userRegionId || x.RegionId == userRegionId));
 
         if (dataScope == 3)
             return query.Where(x => x.RegionId == userRegionId);
@@ -42,15 +98,16 @@ public static class QueryableExtensions
         ICurrentUserService currentUserService)
     {
         var dataScope = ResolveDataScope(currentUserService);
-        var userRegionId = currentUserService.RegionId;
 
         if (dataScope == 1)
             return query;
 
+        var userRegionId = ResolveRequiredRegionId(currentUserService, dataScope);
+
         if (dataScope == 2)
             return query.Where(x => x.CraftVillage != null
                 && x.CraftVillage.Region != null
-                && x.CraftVillage.Region.ParentId == userRegionId);
+                && (x.CraftVillage.Region.ParentId == userRegionId || x.CraftVillage.RegionId == userRegionId));
 
         if (dataScope == 3)
             return query.Where(x => x.CraftVillage != null && x.CraftVillage.RegionId == userRegionId);
@@ -64,15 +121,16 @@ public static class QueryableExtensions
         ICurrentUserService currentUserService)
     {
         var dataScope = ResolveDataScope(currentUserService);
-        var userRegionId = currentUserService.RegionId;
 
         if (dataScope == 1)
             return query;
 
+        var userRegionId = ResolveRequiredRegionId(currentUserService, dataScope);
+
         if (dataScope == 2)
             return query.Where(x => x.CraftVillage != null
                 && x.CraftVillage.Region != null
-                && x.CraftVillage.Region.ParentId == userRegionId);
+                && (x.CraftVillage.Region.ParentId == userRegionId || x.CraftVillage.RegionId == userRegionId));
 
         if (dataScope == 3)
             return query.Where(x => x.CraftVillage != null && x.CraftVillage.RegionId == userRegionId);
@@ -89,10 +147,11 @@ public static class QueryableExtensions
         ICurrentUserService currentUserService)
     {
         var dataScope = ResolveDataScope(currentUserService);
-        var userRegionId = currentUserService.RegionId;
 
         if (dataScope == 1)
             return query;
+
+        var userRegionId = ResolveRequiredRegionId(currentUserService, dataScope);
 
         if (dataScope == 2)
             return query.Where(x => x.ProvinceId == userRegionId);
@@ -114,15 +173,16 @@ public static class QueryableExtensions
         ICurrentUserService currentUserService)
     {
         var dataScope = ResolveDataScope(currentUserService);
-        var userRegionId = currentUserService.RegionId;
 
         if (dataScope == 1)
             return query;
 
+        var userRegionId = ResolveRequiredRegionId(currentUserService, dataScope);
+
         if (dataScope == 2)
             return query.Where(x => x.CraftVillage != null
                 && x.CraftVillage.Region != null
-                && x.CraftVillage.Region.ParentId == userRegionId);
+                && (x.CraftVillage.Region.ParentId == userRegionId || x.CraftVillage.RegionId == userRegionId));
 
         if (dataScope == 3)
             return query.Where(x => x.CraftVillage != null && x.CraftVillage.RegionId == userRegionId);
@@ -143,5 +203,17 @@ public static class QueryableExtensions
             throw new BusinessException("Phạm vi dữ liệu (DataScope) không hợp lệ");
 
         return dataScope.Value;
+    }
+
+    /// <summary>
+    /// Tài khoản Tỉnh/Xã bắt buộc phải có RegionId; thiếu thì fail-closed thay vì trả dữ liệu cấp Tỉnh.
+    /// </summary>
+    private static int ResolveRequiredRegionId(ICurrentUserService currentUserService, int dataScope)
+    {
+        var regionId = currentUserService.RegionId;
+        if (!regionId.HasValue)
+            throw new BusinessException("Tài khoản chưa được gán địa bàn (RegionId) nên không thể truy cập dữ liệu");
+
+        return regionId.Value;
     }
 }

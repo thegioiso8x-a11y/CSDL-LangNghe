@@ -171,6 +171,9 @@ public class ExportService : IExportService
             ws.Cell(5, i + 1).Value = headers[i];
         }
 
+        // Giữ cột "Mã LN" dạng Text để không mất số 0 ở đầu.
+        ws.Column(2).Style.NumberFormat.Format = "@";
+
         for (int i = 0; i < data.Count; i++)
         {
             int rowIdx = 6 + i;

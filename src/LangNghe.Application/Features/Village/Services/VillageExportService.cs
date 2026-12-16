@@ -34,52 +34,9 @@ public class VillageExportService : IVillageExportService
     /// để báo cáo khớp với danh sách đang hiển thị trên màn hình.
     /// </summary>
     private IQueryable<CraftVillage> BuildFilteredQuery(VillageFilterDto filter)
-    {
-        var query = _context.CraftVillages.AsNoTracking().AsQueryable()
-            .ApplyDataScopeFilter(_currentUserService);
-
-        if (!string.IsNullOrWhiteSpace(filter.Keyword))
-        {
-            query = query.Where(v => v.Name.Contains(filter.Keyword) || v.VillageCode.Contains(filter.Keyword));
-        }
-
-        if (filter.ProvinceId.HasValue)
-        {
-            query = query.Where(v => v.Region != null && v.Region.ParentId == filter.ProvinceId);
-        }
-
-        if (filter.CommuneId.HasValue)
-        {
-            query = query.Where(v => v.RegionId == filter.CommuneId);
-        }
-
-        if (filter.VillageTypeId.HasValue)
-        {
-            query = query.Where(v => v.VillageTypeId == filter.VillageTypeId);
-        }
-
-        if (filter.IndustryGroupId.HasValue)
-        {
-            query = query.Where(v => v.IndustryGroupId == filter.IndustryGroupId);
-        }
-
-        if (filter.ClassificationId.HasValue)
-        {
-            query = query.Where(v => v.ClassificationId == filter.ClassificationId);
-        }
-
-        if (filter.Status.HasValue)
-        {
-            query = query.Where(v => v.Status == filter.Status);
-        }
-
-        if (filter.IsPublished.HasValue)
-        {
-            query = query.Where(v => v.IsPublished == filter.IsPublished);
-        }
-
-        return query;
-    }
+        => _context.CraftVillages.AsNoTracking().AsQueryable()
+            .ApplyDataScopeFilter(_currentUserService)
+            .ApplyVillageFilters(filter);
 
     /// <summary>
     /// Tạo workbook với metadata thời gian chuẩn (tránh lỗi ClosedXML — bài học số 12).
@@ -117,26 +74,30 @@ public class VillageExportService : IVillageExportService
 
     public async Task<byte[]> ExportSummaryByProvinceAsync(VillageFilterDto filter, CancellationToken ct)
     {
-        // Lấy dữ liệu làng nghề kèm thông tin Tỉnh (Region.Parent) và Loại hình (để biết LNTT).
+        // Group trực tiếp trên CraftVillage theo Tỉnh (Region.Parent) — không join bảng con nên không nhân bản dòng.
         var rows = await BuildFilteredQuery(filter)
-            .Select(v => new
+            .GroupBy(v => new
             {
-                ProvinceName = v.Region != null && v.Region.Parent != null ? v.Region.Parent.Name : "Chưa xác định",
-                IsTraditional = v.VillageType != null && v.VillageType.IsTraditional
+                ProvinceId = v.Region != null ? v.Region.ParentId : (int?)null,
+                ProvinceName = v.Region != null && v.Region.Parent != null ? v.Region.Parent.Name : "Chưa xác định"
+            })
+            .Select(g => new
+            {
+                g.Key.ProvinceName,
+                Total = g.Count(),
+                Traditional = g.Count(x => x.VillageType != null && x.VillageType.IsTraditional)
             })
             .ToListAsync(ct);
 
-        // Group theo Tỉnh: tổng số LN, số LNTT.
         var grouped = rows
-            .GroupBy(r => r.ProvinceName)
+            .OrderBy(g => g.ProvinceName)
             .Select(g => new
             {
-                ProvinceName = g.Key,
-                Total = g.Count(),
-                NonTraditional = g.Count(x => !x.IsTraditional),
-                Traditional = g.Count(x => x.IsTraditional)
+                g.ProvinceName,
+                g.Total,
+                NonTraditional = g.Total - g.Traditional,
+                g.Traditional
             })
-            .OrderBy(g => g.ProvinceName)
             .ToList();
 
         using var workbook = CreateWorkbook();
@@ -198,13 +159,15 @@ public class VillageExportService : IVillageExportService
             .ThenBy(v => v.Name)
             .Select(v => new
             {
+                VillageCode = v.VillageCode,
                 ProvinceName = v.Region != null && v.Region.Parent != null ? v.Region.Parent.Name : null,
                 VillageName = v.Name,
                 CommuneName = v.Region != null ? v.Region.Name : null,
+                CommuneCode = v.Region != null ? v.Region.RegionCode : null,
                 IsTraditional = v.VillageType != null && v.VillageType.IsTraditional,
                 VillageTypeName = v.VillageType != null ? v.VillageType.Name : null,
                 IndustryGroupName = v.IndustryGroup != null ? v.IndustryGroup.Name : null,
-                RecognitionYear = v.RecognitionDate != null ? v.RecognitionDate.Value.Year : (int?)null
+                RecognitionDate = v.RecognitionDate
             })
             .ToListAsync(ct);
 
@@ -212,20 +175,26 @@ public class VillageExportService : IVillageExportService
         var ws = workbook.Worksheets.Add("TH-LN-LNTT");
 
         ws.Cell(1, 1).Value = "BÁO CÁO CHI TIẾT DANH SÁCH LÀNG NGHỀ";
-        ws.Range(1, 1, 1, 7).Merge();
+        ws.Range(1, 1, 1, 9).Merge();
         ws.Cell(1, 1).Style.Font.Bold = true;
         ws.Cell(1, 1).Style.Font.FontSize = 14;
         ws.Cell(1, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
 
         const int headerRow = 3;
         ws.Cell(headerRow, 1).Value = "STT";
-        ws.Cell(headerRow, 2).Value = "Tỉnh/TP";
-        ws.Cell(headerRow, 3).Value = "Tên làng nghề";
-        ws.Cell(headerRow, 4).Value = "Địa chỉ (Xã/Phường)";
-        ws.Cell(headerRow, 5).Value = "Loại hình (LN/LNTT)";
-        ws.Cell(headerRow, 6).Value = "Nhóm ngành nghề";
-        ws.Cell(headerRow, 7).Value = "Năm công nhận";
-        StyleHeader(ws, headerRow, 7);
+        ws.Cell(headerRow, 2).Value = "Mã LN";
+        ws.Cell(headerRow, 3).Value = "Tỉnh/TP";
+        ws.Cell(headerRow, 4).Value = "Tên làng nghề";
+        ws.Cell(headerRow, 5).Value = "Địa chỉ (Xã/Phường)";
+        ws.Cell(headerRow, 6).Value = "Mã Xã/Phường";
+        ws.Cell(headerRow, 7).Value = "Loại hình (LN/LNTT)";
+        ws.Cell(headerRow, 8).Value = "Nhóm ngành nghề";
+        ws.Cell(headerRow, 9).Value = "Năm công nhận";
+        StyleHeader(ws, headerRow, 9);
+
+        // Giữ cột mã dạng Text để không mất số 0 ở đầu.
+        ws.Column(2).Style.NumberFormat.Format = "@";
+        ws.Column(6).Style.NumberFormat.Format = "@";
 
         int rowIdx = headerRow + 1;
         int stt = 1;
@@ -233,22 +202,24 @@ public class VillageExportService : IVillageExportService
         foreach (var r in rows)
         {
             ws.Cell(rowIdx, 1).Value = stt++;
-            ws.Cell(rowIdx, 2).Value = r.ProvinceName ?? "-";
-            ws.Cell(rowIdx, 3).Value = r.VillageName;
-            ws.Cell(rowIdx, 4).Value = r.CommuneName ?? "-";
-            ws.Cell(rowIdx, 5).Value = r.IsTraditional ? "LNTT" : "LN";
-            ws.Cell(rowIdx, 6).Value = r.IndustryGroupName ?? "-";
-            if (r.RecognitionYear.HasValue)
-                ws.Cell(rowIdx, 7).Value = r.RecognitionYear.Value;
+            ws.Cell(rowIdx, 2).Value = r.VillageCode;
+            ws.Cell(rowIdx, 3).Value = r.ProvinceName ?? "-";
+            ws.Cell(rowIdx, 4).Value = r.VillageName;
+            ws.Cell(rowIdx, 5).Value = r.CommuneName ?? "-";
+            ws.Cell(rowIdx, 6).Value = r.CommuneCode ?? "-";
+            ws.Cell(rowIdx, 7).Value = r.IsTraditional ? "LNTT" : "LN";
+            ws.Cell(rowIdx, 8).Value = r.IndustryGroupName ?? "-";
+            if (r.RecognitionDate.HasValue)
+                ws.Cell(rowIdx, 9).Value = r.RecognitionDate.Value.Year;
             else
-                ws.Cell(rowIdx, 7).Value = "-";
+                ws.Cell(rowIdx, 9).Value = "-";
             rowIdx++;
         }
 
         ws.Columns().AdjustToContents();
-        ws.Column(3).Width = Math.Max(ws.Column(3).Width, 35);
-        ws.Column(4).Width = Math.Max(ws.Column(4).Width, 25);
-        ws.Column(6).Width = Math.Max(ws.Column(6).Width, 25);
+        ws.Column(4).Width = Math.Max(ws.Column(4).Width, 35);
+        ws.Column(5).Width = Math.Max(ws.Column(5).Width, 25);
+        ws.Column(8).Width = Math.Max(ws.Column(8).Width, 25);
 
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
@@ -258,16 +229,9 @@ public class VillageExportService : IVillageExportService
     public async Task<byte[]> ExportSummaryTraditionalAsync(VillageFilterDto filter, CancellationToken ct)
     {
         // Chỉ lấy làng nghề truyền thống (VillageType.IsTraditional == true), group theo Nhóm ngành nghề.
-        var rows = await BuildFilteredQuery(filter)
+        var grouped = await BuildFilteredQuery(filter)
             .Where(v => v.VillageType != null && v.VillageType.IsTraditional)
-            .Select(v => new
-            {
-                IndustryGroupName = v.IndustryGroup != null ? v.IndustryGroup.Name : "Chưa phân nhóm"
-            })
-            .ToListAsync(ct);
-
-        var grouped = rows
-            .GroupBy(r => r.IndustryGroupName)
+            .GroupBy(v => v.IndustryGroup != null ? v.IndustryGroup.Name : "Chưa phân nhóm")
             .Select(g => new
             {
                 IndustryGroupName = g.Key,
@@ -275,7 +239,7 @@ public class VillageExportService : IVillageExportService
             })
             .OrderByDescending(g => g.Count)
             .ThenBy(g => g.IndustryGroupName)
-            .ToList();
+            .ToListAsync(ct);
 
         using var workbook = CreateWorkbook();
         var ws = workbook.Worksheets.Add("TH-NgheTT");

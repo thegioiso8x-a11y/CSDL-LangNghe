@@ -31,6 +31,7 @@ import {
   ClockCircleOutlined,
   SafetyCertificateOutlined,
   DownloadOutlined,
+  UploadOutlined,
 } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -52,6 +53,7 @@ import {
 import { getRegionTree } from '../../api/categories/regions'
 import { getVillageTypes } from '../../api/categories/villageTypes'
 import { getIndustryGroups } from '../../api/categories/industryGroups'
+import { VillageImport } from './Import'
 import type {
   VillageListDto,
   VillageFilterDto,
@@ -77,6 +79,9 @@ export const VillageList: React.FC = () => {
 
   // State cho Modal xem chi tiết
   const [detailId, setDetailId] = useState<number | null>(null)
+
+  // State cho Modal Import Excel
+  const [importOpen, setImportOpen] = useState(false)
 
   // 1. Dữ liệu danh sách làng nghề
   const { data, isLoading } = useList('villages', getVillages, filter)
@@ -363,6 +368,11 @@ export const VillageList: React.FC = () => {
               </Dropdown>
             </PermissionGate>
             <PermissionGate permission="VILLAGE.CREATE">
+              <Button icon={<UploadOutlined />} onClick={() => setImportOpen(true)}>
+                Import Excel
+              </Button>
+            </PermissionGate>
+            <PermissionGate permission="VILLAGE.CREATE">
               <Button
                 type="primary"
                 icon={<PlusOutlined />}
@@ -629,6 +639,9 @@ export const VillageList: React.FC = () => {
           </Descriptions>
         )}
       </Modal>
+
+      {/* Modal Import Excel danh sách làng nghề */}
+      <VillageImport open={importOpen} onClose={() => setImportOpen(false)} />
     </div>
   )
 }

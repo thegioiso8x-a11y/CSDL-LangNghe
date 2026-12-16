@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { Card, Input, Button, Space, Tag, Select, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons'
+import { PlusOutlined, EditOutlined, DeleteOutlined, UploadOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { DataTable } from '../../components/common/DataTable'
 import { DeleteConfirm } from '../../components/common/DeleteConfirm'
@@ -22,6 +22,7 @@ import type {
 } from '../../types/categories'
 import { formatDate } from '../../utils/format'
 import { RegionForm } from './Form'
+import { RegionImport } from './Import'
 
 const { Title } = Typography
 
@@ -37,6 +38,7 @@ export const RegionList: React.FC = () => {
 
   const [modalOpen, setModalOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<RegionDto | null>(null)
+  const [importOpen, setImportOpen] = useState(false)
 
   // Lấy cây địa bàn cho bộ lọc cha
   const { data: treeData } = useQuery({
@@ -230,11 +232,18 @@ export const RegionList: React.FC = () => {
               Danh mục địa bàn hành chính (Cây 2 cấp)
             </Title>
           </div>
-          <PermissionGate permission="DIM.MANAGE">
-            <Button type="primary" icon={<PlusOutlined />} onClick={handleOpenCreate}>
-              Thêm địa bàn
-            </Button>
-          </PermissionGate>
+          <Space wrap>
+            <PermissionGate permission="CONFIG.MANAGE">
+              <Button icon={<UploadOutlined />} onClick={() => setImportOpen(true)}>
+                Import Excel
+              </Button>
+            </PermissionGate>
+            <PermissionGate permission="DIM.MANAGE">
+              <Button type="primary" icon={<PlusOutlined />} onClick={handleOpenCreate}>
+                Thêm địa bàn
+              </Button>
+            </PermissionGate>
+          </Space>
         </div>
 
         <div style={{ marginTop: 16, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
@@ -308,6 +317,8 @@ export const RegionList: React.FC = () => {
         initialData={editingItem}
         loading={createMutation.isPending || updateMutation.isPending}
       />
+
+      <RegionImport open={importOpen} onClose={() => setImportOpen(false)} />
     </div>
   )
 }

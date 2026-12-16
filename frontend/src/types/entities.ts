@@ -563,6 +563,82 @@ export interface UserImportResultDto {
 }
 
 // ========================
+// 7. VILLAGE IMPORT (IMPORT LÀNG NGHỀ)
+// ========================
+export interface VillageImportRowDto {
+  rowNumber: number
+  villageCode: string | null
+  name: string | null
+  regionId: number | null
+  regionCode: string | null
+  classificationId: number | null
+  villageTypeId: number | null
+  industryGroupId: number | null
+  recognitionDate: string | null
+  recognitionDecision: string | null
+  address: string | null
+  needRestoration: boolean
+  status: number
+  isValid: boolean
+  errors: string[]
+}
+
+export interface VillageImportPreviewDto {
+  totalRows: number
+  validRows: number
+  errorRows: number
+  rows: VillageImportRowDto[]
+}
+
+export interface VillageImportErrorDto {
+  rowNumber: number
+  villageCode: string | null
+  message: string
+}
+
+export interface VillageImportResultDto {
+  totalRows: number
+  importedRows: number
+  updatedRows: number
+  errorRows: number
+  errors: VillageImportErrorDto[]
+}
+
+// ========================
+// 8. REGION IMPORT (IMPORT ĐỊA BÀN HÀNH CHÍNH)
+// ========================
+export interface RegionImportRowDto {
+  rowNumber: number
+  maTinh: string
+  tenTinh: string
+  maXa: string
+  tenXa: string
+  isValid: boolean
+  errors: string[]
+}
+
+export interface RegionImportPreviewDto {
+  totalRows: number
+  validRows: number
+  errorRows: number
+  rows: RegionImportRowDto[]
+}
+
+export interface RegionImportErrorDto {
+  rowNumber: number
+  regionCode: string | null
+  message: string
+}
+
+export interface RegionImportResultDto {
+  totalRows: number
+  insertedRows: number
+  updatedRows: number
+  errorRows: number
+  errors: RegionImportErrorDto[]
+}
+
+// ========================
 // 6. DASHBOARD & AGGREGATION
 // ========================
 export interface VillageTimeSeriesDto {

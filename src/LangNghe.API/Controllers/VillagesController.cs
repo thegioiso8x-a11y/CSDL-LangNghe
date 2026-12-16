@@ -5,9 +5,12 @@ using LangNghe.Application.Features.Village.Dtos;
 using LangNghe.Application.Features.Village.Interfaces;
 using LangNghe.Application.Features.Village.Queries;
 using LangNghe.Domain.Constants;
+using LangNghe.Domain.Exceptions;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using System.IO;
 
 namespace LangNghe.API.Controllers;
 
@@ -20,11 +23,13 @@ public class VillagesController : ControllerBase
 
     private readonly IMediator _mediator;
     private readonly IVillageExportService _villageExportService;
+    private readonly IVillageImportService _villageImportService;
 
-    public VillagesController(IMediator mediator, IVillageExportService villageExportService)
+    public VillagesController(IMediator mediator, IVillageExportService villageExportService, IVillageImportService villageImportService)
     {
         _mediator = mediator;
         _villageExportService = villageExportService;
+        _villageImportService = villageImportService;
     }
 
     [HttpGet]
@@ -120,6 +125,39 @@ public class VillagesController : ControllerBase
         return Ok(result);
     }
 
+    /// <summary>Tải file Excel mẫu import làng nghề (dslangnghe.xlsx) theo phạm vi user hiện tại.</summary>
+    [HttpGet("import/template")]
+    [Authorize(Policy = "VillageCreate")]
+    public async Task<IActionResult> DownloadImportTemplate(CancellationToken ct)
+        => File(await _villageImportService.CreateTemplateAsync(ct), ExcelContentType, "dslangnghe-template.xlsx");
+
+    /// <summary>Xem trước kết quả validate file làng nghề, KHÔNG ghi dữ liệu.</summary>
+    [HttpPost("import/preview")]
+    [Authorize(Policy = "VillageCreate")]
+    public async Task<ActionResult<ApiResponse<VillageImportPreviewDto>>> PreviewImport([FromForm] VillageImportRequest request, CancellationToken ct)
+    {
+        var file = request.File;
+        var importMode = request.ImportMode;
+
+        ValidateImportFile(file);
+        using var stream = file.OpenReadStream();
+        return Ok(ApiResponse<VillageImportPreviewDto>.Ok(await _villageImportService.PreviewAsync(stream, importMode, ct)));
+    }
+
+    /// <summary>Import chính thức danh sách làng nghề từ file Excel.</summary>
+    [HttpPost("import")]
+    [Authorize(Policy = "VillageCreate")]
+    public async Task<ActionResult<ApiResponse<VillageImportResultDto>>> Import([FromForm] VillageImportRequest request, CancellationToken ct)
+    {
+        var file = request.File;
+        var importMode = request.ImportMode;
+
+        ValidateImportFile(file);
+        using var stream = file.OpenReadStream();
+        var result = await _villageImportService.ImportAsync(stream, file.FileName, file.Length, importMode, ct);
+        return Ok(ApiResponse<VillageImportResultDto>.Ok(result, "Import làng nghề thành công"));
+    }
+
     [HttpPost]
     [Authorize(Policy = "VillageCreate")]
     public async Task<IActionResult> Create([FromBody] CreateVillageDto dto, CancellationToken ct)
@@ -163,7 +201,20 @@ public class VillagesController : ControllerBase
         var result = await _mediator.Send(new GeocodeVillageCommand(id), ct);
         return Ok(result);
     }
+
+    private static void ValidateImportFile(IFormFile file)
+    {
+        if (file == null || file.Length == 0) throw new BusinessException("File không được trống");
+        if (file.Length > 20 * 1024 * 1024) throw new BusinessException("Kích thước file không được vượt quá 20MB");
+        if (!string.Equals(Path.GetExtension(file.FileName), ".xlsx", StringComparison.OrdinalIgnoreCase)) throw new BusinessException("Chỉ hỗ trợ file Excel .xlsx");
+    }
 }
 
 public record GeocodeAddressRequest(string Address);
+
+public class VillageImportRequest
+{
+    public IFormFile File { get; set; } = null!;
+    public string ImportMode { get; set; } = "UPSERT";
+}
 

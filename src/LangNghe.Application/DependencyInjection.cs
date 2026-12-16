@@ -9,6 +9,8 @@ using LangNghe.Application.Features.User.Interfaces;
 using LangNghe.Application.Features.User.Services;
 using LangNghe.Application.Features.Notifications.Interfaces;
 using LangNghe.Application.Features.Notifications.Services;
+using LangNghe.Application.Features.Region.Interfaces;
+using LangNghe.Application.Features.Region.Services;
 using LangNghe.Application.Features.Village.Interfaces;
 using LangNghe.Application.Features.Village.Services;
 using MediatR;
@@ -45,6 +47,8 @@ public static class DependencyInjection
         services.AddScoped<IUserImportService, UserImportService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IVillageExportService, VillageExportService>();
+        services.AddScoped<IVillageImportService, VillageImportService>();
+        services.AddScoped<IRegionImportService, RegionImportService>();
 
         return services;
     }

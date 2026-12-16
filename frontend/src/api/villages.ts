@@ -8,6 +8,8 @@ import type {
   VillageFilterDto,
   VillageGeoDto,
   VillageStatsDto,
+  VillageImportPreviewDto,
+  VillageImportResultDto,
 } from '../types/entities'
 
 export const getVillages = async (
@@ -127,4 +129,40 @@ export const exportVillagesDetailed = (params: VillageFilterDto) =>
 /** Báo cáo tổng hợp nghề truyền thống (Sheet 3). */
 export const exportVillagesSummaryTraditional = (params: VillageFilterDto) =>
   exportVillageReport('/villages/export/summary-traditional', params)
+
+/** Xem trước file import làng nghề (dslangnghe.xlsx), không ghi DB. */
+export const previewVillageImport = async (
+  file: File,
+  importMode: string
+): Promise<ApiResponse<VillageImportPreviewDto>> => {
+  const formData = new FormData()
+  formData.append('file', file)
+  formData.append('importMode', importMode)
+  const res = await apiClient.post<ApiResponse<VillageImportPreviewDto>>(
+    '/villages/import/preview',
+    formData,
+    { headers: { 'Content-Type': 'multipart/form-data' } }
+  )
+  return res.data
+}
+
+/** Import chính thức danh sách làng nghề từ file Excel. */
+export const importVillages = async (
+  file: File,
+  importMode: string
+): Promise<ApiResponse<VillageImportResultDto>> => {
+  const formData = new FormData()
+  formData.append('file', file)
+  formData.append('importMode', importMode)
+  const res = await apiClient.post<ApiResponse<VillageImportResultDto>>('/villages/import', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return res.data
+}
+
+/** Tải file Excel mẫu import làng nghề (dslangnghe-template.xlsx). */
+export const downloadVillageImportTemplate = async (): Promise<Blob> => {
+  const res = await apiClient.get<Blob>('/villages/import/template', { responseType: 'blob' })
+  return res.data
+}
 

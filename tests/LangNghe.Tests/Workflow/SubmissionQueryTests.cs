@@ -46,7 +46,7 @@ public class SubmissionQueryTests
 
         var response = await handler.Handle(new GetSubmissionByIdQuery(600), CancellationToken.None);
 
-        response.Data.Id.Should().Be(600);
+        response.Data!.Id.Should().Be(600);
         response.Data.VillageName.Should().Be("Làng Ba");
     }
 
@@ -61,7 +61,7 @@ public class SubmissionQueryTests
 
         var response = await handler.Handle(new GetSubmissionByIdQuery(600), CancellationToken.None);
 
-        response.Data.Id.Should().Be(600);
+        response.Data!.Id.Should().Be(600);
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public class SubmissionQueryTests
 
         var response = await handler.Handle(new GetSubmissionByIdQuery(600), CancellationToken.None);
 
-        response.Data.Id.Should().Be(600);
+        response.Data!.Id.Should().Be(600);
     }
 
     [Fact]

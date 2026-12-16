@@ -104,6 +104,19 @@ public class DataScopeFilterTests
         }
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Scoped_user_without_region_is_fail_closed_for_villages(int dataScope)
+    {
+        using var db = CreateSeededContext();
+        var user = new FakeCurrentUserService { DataScope = dataScope, RegionId = null };
+
+        var act = () => db.CraftVillages.ApplyDataScopeFilter(user).ToList();
+
+        act.Should().Throw<BusinessException>().WithMessage("*chưa được gán địa bàn*");
+    }
+
     [Fact]
     public void Product_filter_follows_village_scope()
     {
