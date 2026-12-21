@@ -322,15 +322,15 @@ public class VillageImportService : IVillageImportService
             {
                 errors.Add("Ma xa là bắt buộc");
             }
+            else if (communeByCode.TryGetValue(regionRaw, out var regionIdByCode))
+            {
+                regionId = regionIdByCode;
+            }
             else if (int.TryParse(regionRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var regionIdNum) && regionById.ContainsKey(regionIdNum))
             {
                 var region = regionById[regionIdNum];
                 if (region.LevelType != 2) errors.Add("Ma xa phải là cấp Xã/Phường");
                 else regionId = regionIdNum;
-            }
-            else if (communeByCode.TryGetValue(regionRaw, out var regionIdByCode))
-            {
-                regionId = regionIdByCode;
             }
             else
             {

@@ -263,4 +263,22 @@ public class VillageImportServiceTests
         created.RegionId.Should().Be(TestData.Commune1Id);
         db.ImportHistories.Should().Contain(h => h.TemplateCode == "DSLANGNGHE" && h.Status == ImportStatus.Completed);
     }
+
+    [Fact]
+    public async Task Import_prefers_matching_region_code_over_region_id()
+    {
+        using var db = CreateDb();
+        db.Regions.AddRange(
+            new Region { Id = 3, RegionCode = "03", Name = "Tỉnh Ba", LevelType = 1, IsActive = true },
+            new Region { Id = 3390, RegionCode = "03999", Name = "Xã Khác", LevelType = 2, ParentId = 3, IsActive = true, RegionType = "Xã" },
+            new Region { Id = 3391, RegionCode = "03390", Name = "Xã Đúng", LevelType = 2, ParentId = 3, IsActive = true, RegionType = "Xã" });
+        db.SaveChanges();
+        using var stream = BuildWorkbook(2, Row("039905", region: "03390"));
+
+        var result = await CreateService(db).ImportAsync(
+            stream, "dslangnghe.xlsx", stream.Length, ImportMode.UPSERT, CancellationToken.None);
+
+        result.ImportedRows.Should().Be(1);
+        db.CraftVillages.Single(v => v.VillageCode == "039905").RegionId.Should().Be(3391);
+    }
 }
