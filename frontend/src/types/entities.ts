@@ -56,9 +56,16 @@ export interface VillageGeoDto {
   longitude: number
   provinceName?: string | null
   communeName?: string | null
+  provinceId?: number | null
+  communeId?: number | null
   villageTypeName?: string | null
   classificationName?: string | null
   isPublished: boolean
+}
+
+export interface VillageGeoListDto {
+  totalCount: number
+  items: VillageGeoDto[]
 }
 
 export interface CreateVillageDto {

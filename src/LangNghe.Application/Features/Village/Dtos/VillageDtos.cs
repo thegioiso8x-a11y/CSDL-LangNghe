@@ -58,9 +58,16 @@ public record VillageGeoDto(
     decimal Longitude,
     string? ProvinceName,
     string? CommuneName,
+    int? ProvinceId,
+    int? CommuneId,
     string? VillageTypeName,
     string? ClassificationName,
     bool IsPublished
+);
+
+public record VillageGeoListDto(
+    int TotalCount,
+    List<VillageGeoDto> Items
 );
 
 public record CreateVillageDto(

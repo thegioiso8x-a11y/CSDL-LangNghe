@@ -6,7 +6,7 @@ import type {
   CreateVillageDto,
   UpdateVillageDto,
   VillageFilterDto,
-  VillageGeoDto,
+  VillageGeoListDto,
   VillageStatsDto,
   VillageImportPreviewDto,
   VillageImportResultDto,
@@ -36,11 +36,6 @@ export const getVillageByCode = async (code: string): Promise<ApiResponse<Villag
   return res.data
 }
 
-export const getVillageGeoList = async (): Promise<ApiResponse<VillageGeoDto[]>> => {
-  const res = await apiClient.get<ApiResponse<VillageGeoDto[]>>('/villages/geo')
-  return res.data
-}
-
 export const geocodeAddress = async (
   address: string
 ): Promise<ApiResponse<{ latitude: number; longitude: number }>> => {
@@ -53,14 +48,33 @@ export const geocodeAddress = async (
 
 export interface VillageGeoFilter {
   provinceId?: number
+  communeId?: number
   villageTypeId?: number
+  industryGroupId?: number
+  classificationId?: number
+  status?: number
+  isPublished?: boolean
   keyword?: string
 }
 
 export const getVillagesGeo = async (
   params?: VillageGeoFilter
-): Promise<ApiResponse<VillageGeoDto[]>> => {
-  const res = await apiClient.get<ApiResponse<VillageGeoDto[]>>('/villages/geo', { params })
+): Promise<ApiResponse<VillageGeoListDto>> => {
+  const queryParams: Record<string, string | number | boolean> = {}
+  if (params) {
+    Object.entries(params).forEach(([key, value]) => {
+      if (value === undefined || value === null) return
+      if (typeof value === 'string') {
+        const trimmed = value.trim()
+        if (trimmed) queryParams[key] = trimmed
+        return
+      }
+      queryParams[key] = value
+    })
+  }
+  const res = await apiClient.get<ApiResponse<VillageGeoListDto>>('/villages/geo', {
+    params: queryParams,
+  })
   return res.data
 }
 

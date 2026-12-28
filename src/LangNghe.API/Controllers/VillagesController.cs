@@ -106,9 +106,9 @@ public class VillagesController : ControllerBase
 
     [HttpGet("geo")]
     [Authorize(Policy = "VillageRead")]
-    public async Task<IActionResult> GetGeoList(CancellationToken ct)
+    public async Task<IActionResult> GetGeoList([FromQuery] VillageFilterDto filter, CancellationToken ct)
     {
-        var result = await _mediator.Send(new GetVillageGeoListQuery(), ct);
+        var result = await _mediator.Send(new GetVillageGeoListQuery(filter), ct);
         return Ok(result);
     }
 

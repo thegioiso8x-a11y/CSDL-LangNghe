@@ -1,4 +1,4 @@
-using LangNghe.Application.Common;
+﻿using LangNghe.Application.Common;
 using LangNghe.Application.Features.Village.Dtos;
 using LangNghe.Domain.Interfaces;
 using MediatR;
@@ -9,16 +9,13 @@ namespace LangNghe.Application.Features.Village.Queries;
 /// <summary>
 /// Truy vấn danh sách làng nghề đã có tọa độ phục vụ hiển thị bản đồ.
 /// </summary>
-public record GetVillageGeoListQuery(
-    int? ProvinceId = null,
-    int? VillageTypeId = null,
-    string? Keyword = null) : IRequest<ApiResponse<List<VillageGeoDto>>>;
+public record GetVillageGeoListQuery(VillageFilterDto Dto) : IRequest<ApiResponse<VillageGeoListDto>>;
 
 /// <summary>
 /// Xử lý truy vấn danh sách tọa độ làng nghề.
 /// </summary>
 public class GetVillageGeoListQueryHandler
-    : IRequestHandler<GetVillageGeoListQuery, ApiResponse<List<VillageGeoDto>>>
+    : IRequestHandler<GetVillageGeoListQuery, ApiResponse<VillageGeoListDto>>
 {
     private readonly ILangNgheDbContext _context;
     private readonly ICurrentUserService _currentUserService;
@@ -31,33 +28,22 @@ public class GetVillageGeoListQueryHandler
 
     /// <summary>
     /// Lấy danh sách làng nghề đã có tọa độ theo điều kiện lọc.
+    /// TotalCount tính sau khi lọc + DataScope (gồm cả làng nghề chưa có tọa độ).
     /// </summary>
-    public async Task<ApiResponse<List<VillageGeoDto>>> Handle(
+    public async Task<ApiResponse<VillageGeoListDto>> Handle(
         GetVillageGeoListQuery request,
         CancellationToken cancellationToken)
     {
+        var filter = request.Dto;
         var query = _context.CraftVillages
             .AsNoTracking()
-            .Where(v => v.Latitude != null && v.Longitude != null)
-            .ApplyDataScopeFilter(_currentUserService);
+            .ApplyDataScopeFilter(_currentUserService)
+            .ApplyVillageFilters(filter);
 
-        if (request.ProvinceId.HasValue)
-        {
-            query = query.Where(v => v.Region != null && v.Region.ParentId == request.ProvinceId);
-        }
-
-        if (request.VillageTypeId.HasValue)
-        {
-            query = query.Where(v => v.VillageTypeId == request.VillageTypeId);
-        }
-
-        if (!string.IsNullOrWhiteSpace(request.Keyword))
-        {
-            query = query.Where(v =>
-                v.Name.Contains(request.Keyword) || v.VillageCode.Contains(request.Keyword));
-        }
+        var totalCount = await query.CountAsync(cancellationToken);
 
         var items = await query
+            .Where(v => v.Latitude != null && v.Longitude != null)
             .OrderBy(v => v.Name)
             .Select(v => new VillageGeoDto(
                 v.Id,
@@ -68,11 +54,13 @@ public class GetVillageGeoListQueryHandler
                 v.Longitude.GetValueOrDefault(),
                 v.Region != null && v.Region.Parent != null ? v.Region.Parent.Name : null,
                 v.Region != null ? v.Region.Name : null,
+                v.Region != null ? v.Region.ParentId : null,
+                v.RegionId,
                 v.VillageType != null ? v.VillageType.Name : null,
                 v.Classification != null ? v.Classification.Name : null,
                 v.IsPublished))
             .ToListAsync(cancellationToken);
 
-        return ApiResponse<List<VillageGeoDto>>.Ok(items);
+        return ApiResponse<VillageGeoListDto>.Ok(new VillageGeoListDto(totalCount, items));
     }
 }

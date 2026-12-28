@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { SearchOutlined } from '@ant-design/icons'
+import { ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { Button, Card, Empty, Input, Select, Space, Typography } from 'antd'
 import { getRegionTree } from '../../api/categories/regions'
 import { getVillageTypes } from '../../api/categories/villageTypes'
-import { getVillagesGeo } from '../../api/villages'
-import PageLoading from '../../components/common/PageLoading'
+import { getVillagesGeo, type VillageGeoFilter } from '../../api/villages'
+import RegionFilterCols, { getDataScopeRegionLocks } from '../../components/common/RegionFilterCols'
+import { useAuth } from '../../contexts/AuthContext'
 import type { VillageGeoDto } from '../../types/entities'
+import { normalizeSearchText } from '../../utils/text'
 
 const { Title, Text } = Typography
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty'
-const maplibregl = (window as any).maplibregl
 
 // Mặc định mở bản đồ tại Hà Nội.
 const DEFAULT_CENTER: [number, number] = [105.8342, 21.0278]
@@ -21,7 +22,7 @@ const VIETNAM_OVERVIEW_BOUNDS: [[number, number], [number, number]] = [
   [117.6, 23.6],
 ]
 
-// Dữ liệu GeoJSON Quần đảo và Vùng biển Hoàng Sa, Trường Sa
+// Dữ liệu GeoJSON tọa độ tâm Quần đảo Hoàng Sa và Quần đảo Trường Sa
 const VIETNAM_ARCHIPELAGOS_GEOJSON = {
   type: 'FeatureCollection',
   features: [
@@ -47,51 +48,7 @@ const VIETNAM_ARCHIPELAGOS_GEOJSON = {
         coordinates: [114.0, 9.0],
       },
     },
-    {
-      type: 'Feature',
-      properties: {
-        name: 'Vùng biển Hoàng Sa',
-        type: 'area',
-      },
-      geometry: {
-        type: 'Polygon',
-        coordinates: [
-          [
-            [111.0, 15.75],
-            [113.0, 15.75],
-            [113.0, 17.25],
-            [111.0, 17.25],
-            [111.0, 15.75],
-          ],
-        ],
-      },
-    },
-    {
-      type: 'Feature',
-      properties: {
-        name: 'Vùng biển Trường Sa',
-        type: 'area',
-      },
-      geometry: {
-        type: 'Polygon',
-        coordinates: [
-          [
-            [111.5, 6.5],
-            [117.33, 6.5],
-            [117.33, 12.0],
-            [111.5, 12.0],
-            [111.5, 6.5],
-          ],
-        ],
-      },
-    },
   ],
-}
-
-interface GeoFilters {
-  provinceId?: number
-  villageTypeId?: number
-  keyword?: string
 }
 
 const createPopupContent = (village: VillageGeoDto) => {
@@ -151,21 +108,37 @@ const getVillagesBounds = (
   ]
 }
 
+const buildGeoParams = (filters: VillageGeoFilter): VillageGeoFilter => {
+  const params: VillageGeoFilter = {}
+  if (filters.provinceId !== undefined) params.provinceId = filters.provinceId
+  if (filters.communeId !== undefined) params.communeId = filters.communeId
+  if (filters.villageTypeId !== undefined) params.villageTypeId = filters.villageTypeId
+  if (filters.industryGroupId !== undefined) params.industryGroupId = filters.industryGroupId
+  if (filters.classificationId !== undefined) params.classificationId = filters.classificationId
+  if (filters.status !== undefined) params.status = filters.status
+  if (filters.isPublished !== undefined) params.isPublished = filters.isPublished
+  const keyword = filters.keyword?.trim()
+  if (keyword) params.keyword = keyword
+  return params
+}
+
 /**
  * Hiển thị các làng nghề đã có tọa độ trên bản đồ số Việt Nam.
  */
 export default function MapPage() {
-  const [formFilters, setFormFilters] = useState<GeoFilters>({})
-  const [filters, setFilters] = useState<GeoFilters>({})
-  const [communeId, setCommuneId] = useState<number>()
+  const { user } = useAuth()
+  const [draftFilters, setDraftFilters] = useState<VillageGeoFilter>({})
+  const [appliedFilters, setAppliedFilters] = useState<VillageGeoFilter>({})
   const mapContainer = useRef<HTMLDivElement>(null)
   const map = useRef<any>(null)
   const markers = useRef<any[]>([])
   const popup = useRef<any>(null)
 
+  const appliedParams = useMemo(() => buildGeoParams(appliedFilters), [appliedFilters])
+
   const { data: geoData, isLoading: isLoadingVillages, isFetching: isFetchingVillages } = useQuery({
-    queryKey: ['villages', 'geo', filters],
-    queryFn: () => getVillagesGeo(filters),
+    queryKey: ['villages', 'geo', appliedParams],
+    queryFn: () => getVillagesGeo(appliedParams),
   })
 
   const { data: regionsData, isLoading: isLoadingRegions } = useQuery({
@@ -178,46 +151,87 @@ export default function MapPage() {
     queryFn: () => getVillageTypes({ pageSize: 100, isActive: true }),
   })
 
-  const villages = useMemo(() => geoData?.data ?? [], [geoData])
-  const provinceOptions = (regionsData?.data ?? []).map((province) => ({
-    value: province.id,
-    label: province.name,
-  }))
-  const selectedProvince = (regionsData?.data ?? []).find(
-    (province) => province.id === formFilters.provinceId
+  const regions = useMemo(() => regionsData?.data ?? [], [regionsData])
+  const villages = useMemo(() => geoData?.data?.items ?? [], [geoData])
+  const totalCount = geoData?.data?.totalCount ?? 0
+  const isLoading = isLoadingVillages || isLoadingRegions || isLoadingVillageTypes
+
+  const locks = useMemo(
+    () => getDataScopeRegionLocks(regions, user?.dataScope, user?.regionId),
+    [regions, user?.dataScope, user?.regionId]
   )
-  const communeOptions = (selectedProvince?.children ?? []).map((commune) => ({
-    value: commune.id,
-    label: commune.name,
-  }))
-  const selectedCommuneName = (selectedProvince?.children ?? []).find(
-    (commune) => commune.id === communeId
-  )?.name
-  // API chỉ lọc theo tỉnh; cấp xã lọc phía client theo tên xã trong kết quả.
-  const villagesForMap = useMemo(() => {
-    if (!communeId || !selectedCommuneName) return villages
-    return villages.filter((village) => village.communeName === selectedCommuneName)
-  }, [villages, communeId, selectedCommuneName])
+
+  // Đồng bộ địa bàn bị khóa theo DataScope vào cả bộ lọc nháp và bộ lọc áp dụng.
+  useEffect(() => {
+    const lockedProvinceId = locks.provinceId
+    const lockedCommuneId = locks.communeId
+    if (lockedProvinceId === undefined && lockedCommuneId === undefined) return
+
+    const mergeLocks = (current: VillageGeoFilter): VillageGeoFilter => {
+      const provinceNeedsUpdate =
+        lockedProvinceId !== undefined && current.provinceId !== lockedProvinceId
+      const communeNeedsUpdate =
+        lockedCommuneId !== undefined && current.communeId !== lockedCommuneId
+      if (!provinceNeedsUpdate && !communeNeedsUpdate) return current
+
+      const next: VillageGeoFilter = { ...current }
+      if (provinceNeedsUpdate) {
+        next.provinceId = lockedProvinceId
+        if (lockedCommuneId === undefined) next.communeId = undefined
+      }
+      if (lockedCommuneId !== undefined) next.communeId = lockedCommuneId
+      return next
+    }
+
+    setDraftFilters(mergeLocks)
+    setAppliedFilters(mergeLocks)
+  }, [locks.provinceId, locks.communeId])
+
   const villageTypeOptions = (villageTypesData?.data?.items ?? []).map((villageType) => ({
     value: villageType.id,
     label: villageType.name,
   }))
-  const isLoading = isLoadingVillages || isLoadingRegions || isLoadingVillageTypes
 
-  const handleSearch = () => {
+  const closePopup = () => {
     popup.current?.remove()
-    setFilters({
-      provinceId: formFilters.provinceId,
-      villageTypeId: formFilters.villageTypeId,
-      keyword: formFilters.keyword?.trim() || undefined,
-    })
+    popup.current = null
   }
 
-  const updateFilter = <Key extends keyof GeoFilters>(key: Key, value: GeoFilters[Key]) => {
-    setFormFilters((current) => ({ ...current, [key]: value }))
+  const handleProvinceChange = (value?: number) => {
+    closePopup()
+    setDraftFilters((current) => ({
+      ...current,
+      provinceId: value,
+      communeId: locks.communeId ?? undefined,
+    }))
+  }
+
+  const handleCommuneChange = (value?: number) => {
+    closePopup()
+    setDraftFilters((current) => ({ ...current, communeId: value }))
+  }
+
+  const updateDraftFilter = <Key extends keyof VillageGeoFilter>(
+    key: Key,
+    value: VillageGeoFilter[Key]
+  ) => {
+    setDraftFilters((current) => ({ ...current, [key]: value }))
+  }
+
+  const handleSearch = () => {
+    closePopup()
+    setAppliedFilters(buildGeoParams({ ...draftFilters, ...locks }))
+  }
+
+  const handleReset = () => {
+    closePopup()
+    const resetFilters: VillageGeoFilter = { ...locks }
+    setDraftFilters(resetFilters)
+    setAppliedFilters(resetFilters)
   }
 
   useEffect(() => {
+    const maplibregl = (window as any).maplibregl
     if (!mapContainer.current || !maplibregl || map.current) return
 
     const mapInstance = new maplibregl.Map({
@@ -231,48 +245,36 @@ export default function MapPage() {
 
     mapInstance.on('load', () => {
       // 1. Chỉ dùng nhãn tiếng Việt; thiếu name:vi thì ẩn nhãn (không fallback sang tên gốc có thể là tiếng Trung).
+      // Bỏ qua và ẩn các lớp biển báo/số hiệu đường (shield) để tránh khung chữ nhật trắng rỗng.
       const style = mapInstance.getStyle()
       style?.layers?.forEach((layer: any) => {
-        if (layer.type === 'symbol' && layer.layout?.['text-field']) {
-          mapInstance.setLayoutProperty(layer.id, 'text-field', [
-            'coalesce',
-            ['get', 'name:vi'],
-            '',
-          ])
+        if (layer.type !== 'symbol' || !layer.layout?.['text-field']) return
+
+        const layerId = String(layer.id ?? '').toLowerCase()
+        const textFieldExpr = JSON.stringify(layer.layout['text-field'] ?? '')
+        const isRoadShield =
+          layerId.includes('shield') ||
+          textFieldExpr.includes('"ref"') ||
+          textFieldExpr.includes('{ref}') ||
+          textFieldExpr.includes('road_network')
+
+        if (isRoadShield) {
+          mapInstance.setLayoutProperty(layer.id, 'visibility', 'none')
+          return
         }
+
+        mapInstance.setLayoutProperty(layer.id, 'text-field', [
+          'coalesce',
+          ['get', 'name:vi'],
+          '',
+        ])
       })
 
-      // 2. Thêm nguồn dữ liệu GeoJSON cho Hoàng Sa và Trường Sa
+      // 2. Thêm nguồn dữ liệu GeoJSON cho Hoàng Sa và Trường Sa (chỉ điểm chấm và nhãn tên quần đảo)
       if (!mapInstance.getSource('vietnam-archipelagos')) {
         mapInstance.addSource('vietnam-archipelagos', {
           type: 'geojson',
           data: VIETNAM_ARCHIPELAGOS_GEOJSON,
-        })
-
-        // Lớp nền vùng biển (Polygon)
-        mapInstance.addLayer({
-          id: 'archipelagos-area-fill',
-          type: 'fill',
-          source: 'vietnam-archipelagos',
-          filter: ['==', ['get', 'type'], 'area'],
-          paint: {
-            'fill-color': '#1677ff',
-            'fill-opacity': 0.06,
-          },
-        })
-
-        // Lớp đường viền nét đứt vùng biển (Polygon)
-        mapInstance.addLayer({
-          id: 'archipelagos-area-outline',
-          type: 'line',
-          source: 'vietnam-archipelagos',
-          filter: ['==', ['get', 'type'], 'area'],
-          paint: {
-            'line-color': '#cf1322',
-            'line-width': 1.5,
-            'line-dasharray': [4, 3],
-            'line-opacity': 0.7,
-          },
         })
 
         // Lớp chấm tròn đánh dấu vị trí tâm quần đảo (Point)
@@ -324,13 +326,22 @@ export default function MapPage() {
       markers.current = []
       popup.current = null
     }
-  }, [isLoading])
+  }, [])
 
   useEffect(() => {
+    const maplibregl = (window as any).maplibregl
     if (!map.current || !maplibregl) return
 
     markers.current.forEach((marker) => marker.remove())
-    markers.current = villagesForMap.map((village) => {
+    markers.current = []
+
+    if (villages.length === 0) {
+      popup.current?.remove()
+      popup.current = null
+      return
+    }
+
+    markers.current = villages.map((village) => {
       const marker = new maplibregl.Marker({ color: '#cf1322', anchor: 'bottom' })
         .setLngLat([village.longitude, village.latitude])
         .addTo(map.current)
@@ -353,23 +364,15 @@ export default function MapPage() {
       markers.current.forEach((marker) => marker.remove())
       markers.current = []
     }
-  }, [villagesForMap])
+  }, [villages])
 
-  // Tự động zoom tới Tỉnh/Xã đang lọc; xóa lọc thì về mặc định Hà Nội.
+  // Tự động căn khung bản đồ theo kết quả lọc mới.
   useEffect(() => {
     const mapInstance = map.current
-    if (!mapInstance) return
+    if (!mapInstance || isFetchingVillages || villages.length === 0) return
 
-    const hasGeoFilter = Boolean(filters.provinceId) || Boolean(communeId)
-    if (!hasGeoFilter) {
-      mapInstance.flyTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM, duration: 1200 })
-      return
-    }
-
-    if (isFetchingVillages || villagesForMap.length === 0) return
-
-    if (villagesForMap.length === 1) {
-      const village = villagesForMap[0]
+    if (villages.length === 1) {
+      const village = villages[0]
       mapInstance.flyTo({
         center: [village.longitude, village.latitude],
         zoom: 12,
@@ -378,32 +381,18 @@ export default function MapPage() {
       return
     }
 
-    const bounds = getVillagesBounds(villagesForMap)
+    const bounds = getVillagesBounds(villages)
     if (bounds) {
       mapInstance.fitBounds(bounds, { padding: 80, maxZoom: 12, duration: 1200 })
     }
-  }, [filters.provinceId, communeId, villagesForMap, isFetchingVillages])
+  }, [appliedParams, villages, isFetchingVillages])
 
   const showVietnamOverview = () => {
     map.current?.fitBounds(VIETNAM_OVERVIEW_BOUNDS, { padding: 24, duration: 1200 })
   }
 
-  const handleProvinceChange = (value?: number) => {
-    setCommuneId(undefined)
-    popup.current?.remove()
-    setFormFilters((current) => ({ ...current, provinceId: value }))
-    // Áp dụng ngay để bản đồ tự zoom tới tỉnh vừa chọn (không cần bấm Tìm kiếm).
-    setFilters((current) => ({ ...current, provinceId: value }))
-  }
-
-  const handleCommuneChange = (value?: number) => {
-    popup.current?.remove()
-    setCommuneId(value)
-  }
-
-  if (isLoading) {
-    return <PageLoading />
-  }
+  const filterByLabel = (input: string, option?: { label?: unknown }) =>
+    normalizeSearchText(String(option?.label ?? '')).includes(normalizeSearchText(input))
 
   return (
     <div>
@@ -413,65 +402,71 @@ export default function MapPage() {
             Bản đồ số làng nghề
           </Title>
           <Space wrap>
-            <Select
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              placeholder="Chọn tỉnh / thành phố"
-              options={provinceOptions}
-              value={formFilters.provinceId}
-              onChange={(value: number | undefined) => handleProvinceChange(value)}
-              style={{ width: 240 }}
+            <RegionFilterCols
+              regions={regions}
+              provinceId={draftFilters.provinceId}
+              communeId={draftFilters.communeId}
+              onProvinceChange={handleProvinceChange}
+              onCommuneChange={handleCommuneChange}
+              dataScope={user?.dataScope}
+              userRegionId={user?.regionId}
+              loading={isLoadingRegions || isLoadingVillages}
             />
             <Select
               allowClear
               showSearch
               optionFilterProp="label"
-              placeholder="Chọn xã / phường"
-              options={communeOptions}
-              value={communeId}
-              disabled={!filters.provinceId}
-              onChange={(value: number | undefined) => handleCommuneChange(value)}
-              style={{ width: 240 }}
-            />
-            <Select
-              allowClear
-              showSearch
-              optionFilterProp="label"
+              filterOption={filterByLabel}
               placeholder="Chọn loại hình làng nghề"
               options={villageTypeOptions}
-              value={formFilters.villageTypeId}
-              onChange={(value: number | undefined) => updateFilter('villageTypeId', value)}
+              value={draftFilters.villageTypeId}
+              onChange={(value: number | undefined) => updateDraftFilter('villageTypeId', value)}
               style={{ width: 240 }}
             />
             <Input
               allowClear
               prefix={<SearchOutlined />}
               placeholder="Tìm theo tên hoặc mã làng nghề"
-              value={formFilters.keyword}
-              onChange={(event) => updateFilter('keyword', event.target.value)}
+              value={draftFilters.keyword ?? ''}
+              onChange={(event) => updateDraftFilter('keyword', event.target.value)}
               onPressEnter={handleSearch}
               style={{ width: 280 }}
             />
             <Button type="primary" icon={<SearchOutlined />} onClick={handleSearch}>
               Tìm kiếm
             </Button>
+            <Button icon={<ReloadOutlined />} onClick={handleReset}>
+              Đặt lại
+            </Button>
             <Button onClick={showVietnamOverview}>Toàn cảnh VN</Button>
-            <Text type="secondary">Tìm thấy {villagesForMap.length} làng nghề</Text>
+            <Text type="secondary">
+              {isLoading
+                ? 'Đang tải...'
+                : `Tìm thấy ${totalCount} làng nghề${
+                    totalCount > villages.length
+                      ? ` (${villages.length} làng nghề có tọa độ trên bản đồ)`
+                      : ''
+                  }`}
+            </Text>
           </Space>
         </Space>
       </Card>
 
-      {villagesForMap.length === 0 && (
+      {!isLoading && !isFetchingVillages && villages.length === 0 && (
         <Card style={{ marginBottom: 16 }}>
-          <Empty description="Không tìm thấy làng nghề đã có tọa độ phù hợp." />
+          <Empty
+            description={
+              totalCount > 0
+                ? `Tìm thấy ${totalCount} làng nghề phù hợp nhưng chưa có tọa độ để hiển thị trên bản đồ.`
+                : 'Không tìm thấy làng nghề phù hợp.'
+            }
+          />
         </Card>
       )}
 
       <div
         ref={mapContainer}
         style={{
-          display: villagesForMap.length === 0 ? 'none' : 'block',
           height: 'calc(100vh - 230px)',
           minHeight: 480,
           width: '100%',
