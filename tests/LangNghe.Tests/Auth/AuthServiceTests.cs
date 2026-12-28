@@ -51,7 +51,7 @@ public class AuthServiceTests
 
         var act = () => CreateService(db, captcha).LoginAsync(LoginDto(), "127.0.0.1", CancellationToken.None);
 
-        await act.Should().ThrowAsync<BusinessException>().WithMessage("*Captcha*");
+        await act.Should().ThrowAsync<BusinessException>().WithMessage("*Xác thực kéo ghép*");
     }
 
     [Fact]

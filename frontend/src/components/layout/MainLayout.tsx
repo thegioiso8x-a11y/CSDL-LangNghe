@@ -86,7 +86,7 @@ export const MainLayout: React.FC = () => {
     {
       key: 'workflow',
       icon: <AuditOutlined style={{ color: '#52c41a' }} />,
-      label: 'Nháp & Trình duyệt',
+      label: 'Trình duyệt',
       children: [
         // Ẩn "Nháp của tôi" — tính năng chưa hoàn thiện
         { key: '/submissions', label: 'Trình duyệt' },

@@ -4,28 +4,31 @@ import { ReloadOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import type { SubmissionDto, PageRequestDto } from '../../types/workflow'
 import { getPendingSubmissions } from '../../api/workflow'
+import { getApiErrorMessage } from '../../hooks/useApiError'
 import { useList } from '../../hooks/useCRUD'
 import { useAuth } from '../../contexts/AuthContext'
 import { DataTable } from '../../components/common/DataTable'
 import { submissionColumns } from './columns'
+import { useSubmissionRowActions } from './useSubmissionRowActions'
 
 const { Title } = Typography
 
 /**
  * Hồ sơ chờ duyệt — backend lọc theo DataScope:
- * Tỉnh thấy status=1, TW thấy status=2
+ * Tỉnh (2) và TW (1) đều thấy status=1 (chờ duyệt) và status=2 (chờ công bố) trong phạm vi địa bàn.
  */
 export const SubmissionPending: React.FC = () => {
   const navigate = useNavigate()
   const { isDataScope } = useAuth()
   const [paging, setPaging] = useState<PageRequestDto>({ page: 1, pageSize: 10 })
 
-  const { data, isLoading, refetch } = useList(['submissions', 'pending'], getPendingSubmissions, paging)
+  const { data, isLoading, isError, error, refetch } = useList(['submissions', 'pending'], getPendingSubmissions, paging)
+  const { actionColumn, rejectModal } = useSubmissionRowActions()
 
   const hint = isDataScope(1)
-    ? 'Danh sách hồ sơ Tỉnh đã duyệt, chờ Trung ương công bố.'
+    ? 'Hồ sơ chờ duyệt và chờ công bố trên toàn quốc — Trung ương có thể duyệt, từ chối hoặc công bố trực tiếp.'
     : isDataScope(2)
-      ? 'Danh sách hồ sơ cấp Xã gửi lên, chờ Tỉnh duyệt.'
+      ? 'Hồ sơ chờ duyệt và chờ công bố thuộc tỉnh — Tỉnh có thể duyệt, từ chối hoặc công bố trực tiếp.'
       : 'Cấp Xã không có hồ sơ cần duyệt.'
 
   return (
@@ -38,11 +41,20 @@ export const SubmissionPending: React.FC = () => {
           <Button icon={<ReloadOutlined />} onClick={() => refetch()} />
         </Space>
         <Alert type="info" showIcon message={hint} style={{ marginTop: 12 }} />
+        {isError && (
+          <Alert
+            type="error"
+            showIcon
+            message="Không tải được danh sách chờ duyệt"
+            description={getApiErrorMessage(error)}
+            style={{ marginTop: 12 }}
+          />
+        )}
       </Card>
 
       <DataTable<SubmissionDto>
         rowKey="id"
-        columns={submissionColumns}
+        columns={[...submissionColumns, actionColumn]}
         dataSource={data?.data?.items ?? []}
         loading={isLoading}
         pagination={{
@@ -53,6 +65,8 @@ export const SubmissionPending: React.FC = () => {
         onChange={(p) => setPaging({ page: p.current ?? 1, pageSize: p.pageSize ?? 10 })}
         onRow={(r) => ({ onClick: () => navigate(`/submissions/${r.id}`), style: { cursor: 'pointer' } })}
       />
+
+      {rejectModal}
     </div>
   )
 }

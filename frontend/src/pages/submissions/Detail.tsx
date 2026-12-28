@@ -15,8 +15,8 @@ const { Title } = Typography
 
 /**
  * Chi tiết hồ sơ trình duyệt + nút hành động theo DataScope và trạng thái
- * - Tỉnh (2) + Chờ Tỉnh duyệt (1): Duyệt / Từ chối
- * - TW (1) + Tỉnh đã duyệt (2): Công bố
+ * - TW (1) và Tỉnh (2) + Chờ duyệt (1): Duyệt / Từ chối
+ * - TW (1) và Tỉnh (2) + Đã duyệt (2): Công bố
  */
 export const SubmissionDetail: React.FC = () => {
   const navigate = useNavigate()
@@ -50,8 +50,9 @@ export const SubmissionDetail: React.FC = () => {
   if (isLoading) return <Spin />
   if (!s) return <Alert type="warning" message="Không tìm thấy hồ sơ" />
 
-  const canApprove = isDataScope(2) && s.currentStatus === 1
-  const canPublish = isDataScope(1) && s.currentStatus === 2
+  const canAct = isDataScope(1) || isDataScope(2)
+  const canApprove = canAct && s.currentStatus === 1
+  const canPublish = canAct && s.currentStatus === 2
 
   return (
     <Card

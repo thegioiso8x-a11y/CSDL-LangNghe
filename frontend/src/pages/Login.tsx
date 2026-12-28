@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react'
-import { Card, Form, Input, Button, Typography, Space, message, Spin } from 'antd'
-import { UserOutlined, LockOutlined, ReloadOutlined, SafetyOutlined } from '@ant-design/icons'
+import { Card, Form, Input, Button, Typography, message } from 'antd'
+import { UserOutlined, LockOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { getCaptcha } from '../api/auth'
+import { SlideCaptcha } from '../components/auth/SlideCaptcha'
+import type { SlideCaptchaValue } from '../components/auth/SlideCaptcha'
 import { useAuth } from '../contexts/AuthContext'
 import type { CaptchaResponse } from '../types/api'
 
@@ -18,15 +20,17 @@ export const Login: React.FC = () => {
 
   const fetchCaptcha = async () => {
     setCaptchaLoading(true)
+    form.setFieldValue('captchaAnswer', '')
     try {
       const res = await getCaptcha()
       if (res.success && res.data) {
         setCaptcha(res.data)
-        form.setFieldValue('captchaAnswer', '')
       } else {
+        setCaptcha(null)
         message.error('Không thể tải mã bảo vệ.')
       }
     } catch {
+      setCaptcha(null)
       message.error('Lỗi khi tải mã bảo vệ.')
     } finally {
       setCaptchaLoading(false)
@@ -37,13 +41,21 @@ export const Login: React.FC = () => {
     fetchCaptcha()
   }, [])
 
+  const handleCaptchaChange = (value: SlideCaptchaValue) => {
+    form.setFieldValue('captchaAnswer', value.captchaAnswer)
+  }
+
   const onFinish = async (values: {
     username: string
     password: string
-    captchaAnswer: string
+    captchaAnswer?: string
   }) => {
     if (!captcha) {
       message.error('Vui lòng làm mới mã bảo vệ.')
+      return
+    }
+    if (!values.captchaAnswer) {
+      message.error('Vui lòng kéo thanh trượt để xác thực!')
       return
     }
 
@@ -55,6 +67,7 @@ export const Login: React.FC = () => {
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : 'Đăng nhập thất bại.'
       message.error(errMsg)
+      setCaptcha(null)
       fetchCaptcha()
     } finally {
       setSubmitting(false)
@@ -98,40 +111,20 @@ export const Login: React.FC = () => {
           </Form.Item>
 
           <Form.Item label="Mã bảo vệ (Captcha)" required style={{ marginBottom: 8 }}>
-            <Space align="center" style={{ marginBottom: 8, width: '100%', justifyContent: 'space-between' }}>
-              {captchaLoading ? (
-                <Spin size="small" />
-              ) : (
-                <div
-                  style={{
-                    background: '#f5f5f5',
-                    padding: '6px 14px',
-                    borderRadius: 6,
-                    fontWeight: 'bold',
-                    fontSize: 16,
-                    letterSpacing: 1,
-                    border: '1px solid #d9d9d9',
-                  }}
-                >
-                  {captcha?.question ? `${captcha.question} ` : 'Đang tải...'}
-                </div>
-              )}
-              <Button
-                icon={<ReloadOutlined />}
-                onClick={fetchCaptcha}
-                disabled={captchaLoading}
-                title="Làm mới captcha"
-              >
-                Làm mới
-              </Button>
-            </Space>
+            <SlideCaptcha
+              key={captcha?.captchaId ?? 'no-captcha'}
+              captcha={captcha}
+              loading={captchaLoading}
+              onRefresh={fetchCaptcha}
+              onChange={handleCaptchaChange}
+            />
+            <Text type="secondary" style={{ display: 'block', marginTop: 6, fontSize: 12 }}>
+              Kéo mảnh ghép vào ô khuyết trên thanh trượt để xác thực.
+            </Text>
           </Form.Item>
 
-          <Form.Item
-            name="captchaAnswer"
-            rules={[{ required: true, message: 'Vui lòng nhập kết quả phép tính!' }]}
-          >
-            <Input prefix={<SafetyOutlined />} placeholder="Nhập kết quả phép tính" />
+          <Form.Item name="captchaAnswer" hidden>
+            <Input />
           </Form.Item>
 
           <Form.Item style={{ marginTop: 24 }}>

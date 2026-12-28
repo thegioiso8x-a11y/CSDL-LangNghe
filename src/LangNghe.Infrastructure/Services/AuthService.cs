@@ -38,7 +38,7 @@ public class AuthService : IAuthService
     {
         if (!_captchaService.Validate(dto.CaptchaId, dto.CaptchaAnswer))
         {
-            throw new BusinessException("Captcha không đúng");
+            throw new BusinessException("Xác thực kéo ghép không đúng hoặc đã hết hạn");
         }
 
         var user = await _context.Users

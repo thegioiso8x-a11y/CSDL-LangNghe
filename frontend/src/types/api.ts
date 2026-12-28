@@ -41,5 +41,9 @@ export interface LoginResponse {
 
 export interface CaptchaResponse {
   captchaId: string
-  question: string
+  targetX?: number | null
+  trackWidth: number
+  thumbWidth: number
+  tolerance: number
+  backgroundSvg: string
 }

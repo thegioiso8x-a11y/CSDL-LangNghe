@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using AutoMapper;
 using AutoMapper.QueryableExtensions;
 using LangNghe.Application.Features.Workflow.Dtos;
+using LangNghe.Domain.Exceptions;
 using LangNghe.Domain.Interfaces;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -29,27 +30,28 @@ public class GetPendingSubmissionsQueryHandler : IRequestHandler<GetPendingSubmi
     public async Task<ApiResponse<PagedResult<SubmissionDto>>> Handle(GetPendingSubmissionsQuery request, CancellationToken cancellationToken)
     {
         var dataScope = _currentUser.DataScope;
-        var regionId = _currentUser.RegionId;
-        
+        if (dataScope is null)
+            throw new BusinessException("Không xác định được phạm vi dữ liệu (DataScope) của tài khoản đang đăng nhập");
+        if (dataScope is not (1 or 2 or 3))
+            throw new BusinessException("Phạm vi dữ liệu (DataScope) không hợp lệ");
+
         var query = _context.SubmissionWorkflows
             .AsNoTracking()
             .Include(x => x.CraftVillage!)
             .ThenInclude(x => x.Region!)
             .AsQueryable();
-            
-        // Pending logic based on data scope
-        if (dataScope == 1) // TW
-        {
-            query = query.Where(x => x.CurrentStatus == 2); // Pending TW (Approved by Province)
-        }
-        else if (dataScope == 2) // Province
-        {
-            query = query.Where(x => x.CurrentStatus == 1 && x.CraftVillage!.Region!.ParentId == regionId); // Pending Province
-        }
-        else
+
+        if (dataScope == 3)
         {
             // Xã has no pending approval list, return empty
             query = query.Where(x => false);
+        }
+        else
+        {
+            // TW (1) và Tỉnh (2) cùng thấy hồ sơ chờ duyệt/công bố (status 1, 2) trong phạm vi địa bàn.
+            query = query
+                .Where(x => x.CurrentStatus == 1 || x.CurrentStatus == 2)
+                .ApplyDataScopeFilter(_currentUser);
         }
 
         var totalCount = await query.CountAsync(cancellationToken);

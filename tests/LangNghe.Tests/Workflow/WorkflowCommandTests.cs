@@ -176,6 +176,23 @@ public class WorkflowCommandTests
     }
 
     [Fact]
+    public async Task Approve_by_tw_succeeds_for_any_province()
+    {
+        using var db = CreateDb();
+        SeedWorkflow(db, villageId: TestData.Village3Id);
+        var handler = new ApproveWorkflowCommandHandler(
+            db, new FakeCurrentUserService { UserId = TwUserId, DataScope = 1 }, new RecordingNotificationService());
+
+        var response = await handler.Handle(new ApproveWorkflowCommand(700), CancellationToken.None);
+
+        response.Data.Should().BeTrue();
+        var workflow = db.SubmissionWorkflows.Single();
+        workflow.CurrentStatus.Should().Be(2);
+        workflow.ApprovedByTinh.Should().Be(TwUserId);
+        workflow.ApprovedByTinhAt.Should().NotBeNull();
+    }
+
+    [Fact]
     public async Task Approve_by_commune_is_forbidden()
     {
         using var db = CreateDb();
@@ -264,17 +281,20 @@ public class WorkflowCommandTests
     }
 
     [Fact]
-    public async Task Reject_by_tw_is_forbidden()
+    public async Task Reject_by_tw_succeeds_for_any_province()
     {
         using var db = CreateDb();
-        SeedWorkflow(db);
+        SeedWorkflow(db, villageId: TestData.Village3Id);
         var handler = new RejectWorkflowCommandHandler(
             db, new FakeCurrentUserService { UserId = TwUserId, DataScope = 1 }, new RecordingNotificationService());
 
-        var act = () => handler.Handle(
+        var response = await handler.Handle(
             new RejectWorkflowCommand(700, new RejectWorkflowDto("lý do")), CancellationToken.None);
 
-        await act.Should().ThrowAsync<ForbiddenException>();
+        response.Data.Should().BeTrue();
+        var workflow = db.SubmissionWorkflows.Single();
+        workflow.CurrentStatus.Should().Be(9);
+        workflow.RejectedBy.Should().Be(TwUserId);
     }
 
     // ===== Publish =====

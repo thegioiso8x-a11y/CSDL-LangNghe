@@ -74,8 +74,8 @@ public class AuthSessionIntegrationTests : SqlServerIntegrationTestBase, IDispos
         return user;
     }
 
-    /// <summary>Tạo captcha thật rồi giải đáp án (CaptchaService sinh câu hỏi dạng "a + b = ?" hoặc "a × b = ?").</summary>
-    private static LoginRequestDto BuildLoginDto(ICaptchaService captcha, string username, string password)
+    /// <summary>Tạo captcha thật rồi lấy vị trí đích từ cache phía server để giả lập thao tác kéo đúng.</summary>
+    private LoginRequestDto BuildLoginDto(ICaptchaService captcha, string username, string password)
     {
         var challenge = captcha.Generate();
         return new LoginRequestDto
@@ -83,22 +83,15 @@ public class AuthSessionIntegrationTests : SqlServerIntegrationTestBase, IDispos
             Username = username,
             Password = password,
             CaptchaId = challenge.CaptchaId,
-            CaptchaAnswer = SolveCaptcha(challenge),
+            CaptchaAnswer = ReadTarget(_captchaCache, challenge.CaptchaId).ToString(CultureInfo.InvariantCulture),
         };
     }
 
-    private static string SolveCaptcha(CaptchaResponseDto challenge)
+    private static int ReadTarget(IMemoryCache cache, string captchaId)
     {
-        var parts = challenge.Question.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var left = int.Parse(parts[0], CultureInfo.InvariantCulture);
-        var right = int.Parse(parts[2], CultureInfo.InvariantCulture);
-        var result = parts[1] switch
-        {
-            "+" => left + right,
-            "×" => left * right,
-            var op => throw new InvalidOperationException($"Toán tử captcha không hỗ trợ: {op}"),
-        };
-        return result.ToString(CultureInfo.InvariantCulture);
+        var found = cache.TryGetValue($"captcha:{captchaId}", out int targetX);
+        found.Should().BeTrue("captcha vừa sinh phải còn trong cache");
+        return targetX;
     }
 
     private Task<RefreshToken> GetStoredTokenAsync(string token)
@@ -344,7 +337,7 @@ public class AuthSessionIntegrationTests : SqlServerIntegrationTestBase, IDispos
         using var cache = new MemoryCache(new MemoryCacheOptions());
         var service = new CaptchaService(cache);
         var challenge = service.Generate();
-        var answer = SolveCaptcha(challenge);
+        var answer = ReadTarget(cache, challenge.CaptchaId).ToString(CultureInfo.InvariantCulture);
 
         service.Validate(challenge.CaptchaId, answer).Should().BeTrue();
         service.Validate(challenge.CaptchaId, answer).Should().BeFalse("captcha chỉ dùng được một lần");
@@ -356,8 +349,9 @@ public class AuthSessionIntegrationTests : SqlServerIntegrationTestBase, IDispos
         using var cache = new MemoryCache(new MemoryCacheOptions());
         var service = new CaptchaService(cache);
         var challenge = service.Generate();
-        var answer = SolveCaptcha(challenge);
-        var wrongAnswer = (int.Parse(answer, CultureInfo.InvariantCulture) + 1).ToString(CultureInfo.InvariantCulture);
+        var targetX = ReadTarget(cache, challenge.CaptchaId);
+        var answer = targetX.ToString(CultureInfo.InvariantCulture);
+        var wrongAnswer = (targetX + CaptchaService.Tolerance + 1).ToString(CultureInfo.InvariantCulture);
 
         service.Validate(challenge.CaptchaId, wrongAnswer).Should().BeFalse();
         // Sai một lần thì entry cũng bị xóa, không thể thử lại.
@@ -371,12 +365,12 @@ public class AuthSessionIntegrationTests : SqlServerIntegrationTestBase, IDispos
         using var cache = new MemoryCache(new MemoryCacheOptions { Clock = systemClock });
         var service = new CaptchaService(cache);
         var challenge = service.Generate();
-        var answer = SolveCaptcha(challenge);
+        var targetX = ReadTarget(cache, challenge.CaptchaId);
 
-        // CaptchaService đặt hạn 5 phút (TimeSpan.FromMinutes(5)).
+        // CaptchaService đặt hạn 5 phút.
         systemClock.UtcNow = systemClock.UtcNow.AddMinutes(5).AddSeconds(1);
 
-        service.Validate(challenge.CaptchaId, answer).Should().BeFalse();
+        service.Validate(challenge.CaptchaId, targetX.ToString(CultureInfo.InvariantCulture)).Should().BeFalse();
     }
 
     private sealed class MutableDateTimeProvider : IDateTimeProvider

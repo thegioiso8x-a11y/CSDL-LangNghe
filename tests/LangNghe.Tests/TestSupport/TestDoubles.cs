@@ -41,7 +41,15 @@ public sealed class FakeCaptchaService : ICaptchaService
 {
     public bool IsValid { get; set; } = true;
 
-    public CaptchaResponseDto Generate() => new() { CaptchaId = "captcha", Question = "1+1" };
+    public CaptchaResponseDto Generate() => new()
+    {
+        CaptchaId = "captcha",
+        TargetX = null,
+        TrackWidth = 280,
+        ThumbWidth = 40,
+        Tolerance = 6,
+        BackgroundSvg = "<svg />",
+    };
 
     public bool Validate(string captchaId, string answer) => IsValid;
 }

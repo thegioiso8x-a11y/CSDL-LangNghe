@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Card, Button, Select, Input, Space, Typography, Row, Col, Modal, Form, message, Upload } from 'antd'
+import { Card, Button, Select, Input, Space, Typography, Row, Col, Modal, Form, message, Upload, Alert } from 'antd'
 import { SendOutlined, ReloadOutlined, InboxOutlined, PaperClipOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -17,6 +17,7 @@ import { DataTable } from '../../components/common/DataTable'
 import { PermissionGate } from '../../components/common/PermissionGate'
 import { getApiErrorMessage } from '../../hooks/useApiError'
 import { submissionColumns } from './columns'
+import { useSubmissionRowActions } from './useSubmissionRowActions'
 import { SUBMISSION_STATUS_OPTIONS } from './status'
 
 const { Title } = Typography
@@ -44,7 +45,8 @@ export const SubmissionList: React.FC = () => {
     value: v.id,
   }))
 
-  const { data, isLoading, refetch } = useList(['submissions', 'list'], getSubmissions, filter)
+  const { data, isLoading, isError, error, refetch } = useList(['submissions', 'list'], getSubmissions, filter)
+  const { actionColumn, rejectModal } = useSubmissionRowActions()
 
   // Gửi trình duyệt mới (Xã → Tỉnh)
   const submitMutation = useMutation({
@@ -106,9 +108,19 @@ export const SubmissionList: React.FC = () => {
         </Row>
       </Card>
 
+      {isError && (
+        <Alert
+          type="error"
+          showIcon
+          message="Không tải được danh sách hồ sơ"
+          description={getApiErrorMessage(error)}
+          style={{ marginBottom: 16 }}
+        />
+      )}
+
       <DataTable<SubmissionDto>
         rowKey="id"
-        columns={submissionColumns}
+        columns={[...submissionColumns, actionColumn]}
         dataSource={data?.data?.items ?? []}
         loading={isLoading}
         pagination={{
@@ -119,6 +131,8 @@ export const SubmissionList: React.FC = () => {
         onChange={(p) => setFilter((prev) => ({ ...prev, page: p.current ?? 1, pageSize: p.pageSize ?? 10 }))}
         onRow={(r) => ({ onClick: () => navigate(`/submissions/${r.id}`), style: { cursor: 'pointer' } })}
       />
+
+      {rejectModal}
 
       <Modal
         title="Gửi hồ sơ trình duyệt lên Tỉnh"
