@@ -7,6 +7,7 @@ interface ImageUploadProps {
   value?: string | null
   onChange?: (url: string | null) => void
   category: 'villages' | 'products' | 'artisans'
+  compact?: boolean
 }
 
 const allowedExtensions = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif'])
@@ -15,7 +16,7 @@ const maxFileSize = 5 * 1024 * 1024
 /**
  * Component upload ảnh dùng chung cho các form entity.
  */
-export const ImageUpload: React.FC<ImageUploadProps> = ({ value, onChange, category }) => {
+export const ImageUpload: React.FC<ImageUploadProps> = ({ value, onChange, category, compact = false }) => {
   const [isUploading, setIsUploading] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -62,11 +63,17 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({ value, onChange, categ
         onChange={handleFileChange}
       />
 
-      <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+      <div
+        style={{
+          display: 'flex',
+          gap: compact ? 8 : 12,
+          alignItems: compact ? 'center' : 'flex-start',
+        }}
+      >
         <div
           style={{
-            width: 100,
-            height: 100,
+            width: compact ? 64 : 100,
+            height: compact ? 64 : 100,
             border: '1px solid #d9d9d9',
             borderRadius: 6,
             overflow: 'hidden',
@@ -84,9 +91,9 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({ value, onChange, categ
               style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             />
           ) : (
-            <div style={{ textAlign: 'center', color: '#8c8c8c' }}>
+            <div style={{ textAlign: 'center', color: '#8c8c8c', fontSize: compact ? 12 : undefined }}>
               <PlusOutlined />
-              <div style={{ marginTop: 4 }}>Chưa có ảnh</div>
+              {!compact && <div style={{ marginTop: 4 }}>Chưa có ảnh</div>}
             </div>
           )}
 
@@ -106,24 +113,34 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({ value, onChange, categ
           )}
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: compact ? 'row' : 'column',
+            alignItems: compact ? 'center' : 'flex-start',
+            flexWrap: 'wrap',
+            gap: compact ? 4 : 0,
+          }}
+        >
           <Button
             type="default"
+            size={compact ? 'small' : 'middle'}
             loading={isUploading}
             onClick={() => fileInputRef.current?.click()}
           >
-            {value ? 'Đổi ảnh' : 'Chọn ảnh'}
+            {compact ? (value ? 'Đổi' : 'Chọn') : value ? 'Đổi ảnh' : 'Chọn ảnh'}
           </Button>
 
           {value && (
             <Button
               type="link"
               danger
+              size={compact ? 'small' : 'middle'}
               icon={<DeleteOutlined />}
               onClick={() => onChange?.(null)}
-              style={{ paddingLeft: 0, marginTop: 4 }}
+              style={compact ? { padding: '0 4px' } : { paddingLeft: 0, marginTop: 4 }}
             >
-              Xóa ảnh
+              {compact ? 'Xóa' : 'Xóa ảnh'}
             </Button>
           )}
         </div>

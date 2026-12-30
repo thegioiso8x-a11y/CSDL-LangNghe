@@ -11,6 +11,8 @@ namespace LangNghe.Domain.Entities;
 public class CraftVillage : BaseEntity
 {
     public required string VillageCode { get; set; }
+    /// <summary>Mã định danh tự sinh: {MaTinh:D2}-{MaXa:D5}-{IndustryGroupId}-{STT:D3}.</summary>
+    public string? IdentifierCode { get; set; }
     public required string Name { get; set; }
     public int RegionId { get; set; }
     public string? Address { get; set; }

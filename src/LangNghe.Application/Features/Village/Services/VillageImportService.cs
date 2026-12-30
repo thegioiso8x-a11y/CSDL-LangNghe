@@ -21,9 +21,14 @@ public class VillageImportService : IVillageImportService
     private readonly ILangNgheDbContext _context;
     private readonly ICurrentUserService _currentUser;
     private readonly IVillageOwnershipService _ownershipService;
+    private readonly IVillageIdentifierGenerator _identifierCodeService;
 
-    public VillageImportService(ILangNgheDbContext context, ICurrentUserService currentUser, IVillageOwnershipService ownershipService)
-        => (_context, _currentUser, _ownershipService) = (context, currentUser, ownershipService);
+    public VillageImportService(
+        ILangNgheDbContext context,
+        ICurrentUserService currentUser,
+        IVillageOwnershipService ownershipService,
+        IVillageIdentifierGenerator identifierCodeService)
+        => (_context, _currentUser, _ownershipService, _identifierCodeService) = (context, currentUser, ownershipService, identifierCodeService);
 
     public async Task<VillageImportPreviewDto> PreviewAsync(Stream stream, string importMode, CancellationToken cancellationToken)
     {
@@ -101,6 +106,7 @@ public class VillageImportService : IVillageImportService
             var row = item.Row;
             var code = row.VillageCode!.Trim();
             var isNew = !existingByCode.TryGetValue(code, out var village);
+            var identifierComboChanged = false;
 
             if (isNew)
             {
@@ -121,6 +127,7 @@ public class VillageImportService : IVillageImportService
             {
                 // Kiểm tra quyền trên làng nghề nguồn (Update đổi làng/địa bàn phải check cả nguồn lẫn đích).
                 await _ownershipService.ValidateVillageAccessAsync(village!.Id, cancellationToken);
+                identifierComboChanged = village.RegionId != item.RegionId!.Value || village.IndustryGroupId != item.IndustryGroupId;
                 village.UpdatedAt = now;
                 village.UpdatedBy = _currentUser.UserId;
                 updatedRows++;
@@ -136,6 +143,15 @@ public class VillageImportService : IVillageImportService
             village.IndustryGroupId = item.IndustryGroupId;
             village.NeedRestoration = item.NeedRestoration;
             village.Status = item.Status;
+
+            if (isNew || identifierComboChanged)
+            {
+                village.IdentifierCode = await _identifierCodeService.GenerateAsync(
+                    village.RegionId,
+                    village.IndustryGroupId,
+                    isNew ? null : village.Id,
+                    cancellationToken);
+            }
         }
 
         await _context.SaveChangesAsync(cancellationToken);

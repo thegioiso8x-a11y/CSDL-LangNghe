@@ -70,6 +70,7 @@ const createPopupContent = (village: VillageGeoDto) => {
 
   const details = [
     `Mã làng: ${village.villageCode}`,
+    `Mã định danh: ${village.identifierCode ?? '-'}`,
     `Loại hình: ${village.villageTypeName ?? '-'}`,
     `Địa chỉ: ${[village.communeName, village.provinceName]
       .filter((location): location is string => Boolean(location))

@@ -1,4 +1,5 @@
 using LangNghe.Application.Features.Village.Dtos;
+using LangNghe.Application.Features.Village.Interfaces;
 using LangNghe.Domain.Exceptions;
 using LangNghe.Domain.Interfaces;
 using MediatR;
@@ -14,15 +15,18 @@ public class UpdateVillageCommandHandler : IRequestHandler<UpdateVillageCommand,
     private readonly ILangNgheDbContext _context;
     private readonly ICurrentUserService _currentUserService;
     private readonly IVillageOwnershipService _ownershipService;
+    private readonly IVillageIdentifierGenerator _identifierCodeService;
 
     public UpdateVillageCommandHandler(
         ILangNgheDbContext context,
         ICurrentUserService currentUserService,
-        IVillageOwnershipService ownershipService)
+        IVillageOwnershipService ownershipService,
+        IVillageIdentifierGenerator identifierCodeService)
     {
         _context = context;
         _currentUserService = currentUserService;
         _ownershipService = ownershipService;
+        _identifierCodeService = identifierCodeService;
     }
 
     public async Task<bool> Handle(UpdateVillageCommand request, CancellationToken cancellationToken)
@@ -71,6 +75,7 @@ public class UpdateVillageCommandHandler : IRequestHandler<UpdateVillageCommand,
         }
 
         // 4. Update các field
+        var identifierComboChanged = dto.RegionId != entity.RegionId || dto.IndustryGroupId != entity.IndustryGroupId;
         entity.VillageCode = dto.VillageCode;
         entity.Name = dto.Name;
         entity.RegionId = dto.RegionId;
@@ -85,7 +90,13 @@ public class UpdateVillageCommandHandler : IRequestHandler<UpdateVillageCommand,
         entity.IndustryGroupId = dto.IndustryGroupId;
         entity.NeedRestoration = dto.NeedRestoration;
         entity.Status = dto.Status;
-        
+
+        // Chỉ sinh lại IdentifierCode khi đổi tổ hợp (địa bàn/nhóm ngành); Update thường giữ nguyên.
+        if (identifierComboChanged)
+        {
+            entity.IdentifierCode = await _identifierCodeService.GenerateAsync(dto.RegionId, dto.IndustryGroupId, entity.Id, cancellationToken);
+        }
+
         // 5. UpdatedAt = UtcNow
         entity.UpdatedAt = DateTime.UtcNow;
         entity.UpdatedBy = _currentUserService.UserId;

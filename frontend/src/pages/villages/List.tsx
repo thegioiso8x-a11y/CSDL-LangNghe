@@ -16,6 +16,7 @@ import {
   Col,
   Statistic,
   Dropdown,
+  Tooltip,
   message,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
@@ -206,38 +207,65 @@ export const VillageList: React.FC = () => {
       title: 'Mã LN',
       dataIndex: 'villageCode',
       key: 'villageCode',
-      width: 90,
+      width: 95,
+      align: 'center',
+      ellipsis: true,
       render: (code: string) => <Tag color="blue">{code}</Tag>,
+    },
+    {
+      title: 'Mã định danh',
+      dataIndex: 'identifierCode',
+      key: 'identifierCode',
+      width: 135,
+      align: 'center',
+      ellipsis: true,
+      render: (code: string | null) => (code ? <Tag color="geekblue">{code}</Tag> : '-'),
     },
     {
       title: 'Tên làng nghề',
       dataIndex: 'name',
       key: 'name',
+      minWidth: 260,
       render: (name: string, record) => (
-        <a onClick={() => setDetailId(record.id)} style={{ fontWeight: 500 }}>
-          {name}
-        </a>
+        <Tooltip title={name}>
+          <a
+            onClick={() => setDetailId(record.id)}
+            style={{
+              fontWeight: 500,
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+              wordBreak: 'break-word',
+            }}
+          >
+            {name}
+          </a>
+        </Tooltip>
       ),
     },
     {
       title: 'Tỉnh / TP',
       dataIndex: 'provinceName',
       key: 'provinceName',
-      width: 140,
+      width: 120,
+      ellipsis: true,
       render: (val: string | null) => val || '-',
     },
     {
       title: 'Xã / Phường',
       dataIndex: 'communeName',
       key: 'communeName',
-      width: 150,
+      width: 135,
+      ellipsis: true,
       render: (val: string | null) => val || '-',
     },
     {
       title: 'Loại hình',
       dataIndex: 'villageTypeName',
       key: 'villageTypeName',
-      width: 170,
+      width: 150,
+      ellipsis: true,
       render: (val: string | null) =>
         val ? <Tag color="cyan">{val}</Tag> : '-',
     },
@@ -245,14 +273,16 @@ export const VillageList: React.FC = () => {
       title: 'Phân loại',
       dataIndex: 'classificationName',
       key: 'classificationName',
-      width: 150,
+      width: 95,
+      align: 'center',
+      ellipsis: true,
       render: (val: string | null) =>
         val ? <Tag color="purple">{val}</Tag> : '-',
     },
     {
       title: 'Trạng thái',
       key: 'status',
-      width: 150,
+      width: 125,
       align: 'center',
       render: (_, record) => (
         <Space direction="vertical" size="small">
@@ -274,8 +304,9 @@ export const VillageList: React.FC = () => {
     {
       title: 'Thao tác',
       key: 'action',
-      width: 220,
+      width: 115,
       align: 'center',
+      fixed: 'right',
       render: (_, record) => (
         <Space size="small">
           <Button
@@ -515,6 +546,8 @@ export const VillageList: React.FC = () => {
           columns={columns}
           dataSource={data?.data?.items ?? []}
           loading={isLoading}
+          size="middle"
+          scroll={{ x: 1180 }}
           pagination={{
             current: filter.page,
             pageSize: filter.pageSize,
@@ -565,7 +598,10 @@ export const VillageList: React.FC = () => {
             <Descriptions.Item label="Mã làng nghề">
               <Tag color="blue">{detail.villageCode}</Tag>
             </Descriptions.Item>
-            <Descriptions.Item label="Tên làng nghề">
+            <Descriptions.Item label="Mã định danh">
+              {detail.identifierCode ? <Tag color="geekblue">{detail.identifierCode}</Tag> : '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label="Tên làng nghề" span={2}>
               <strong>{detail.name}</strong>
             </Descriptions.Item>
 

@@ -17,6 +17,11 @@ public class CraftVillageConfiguration : IEntityTypeConfiguration<CraftVillage>
             .HasMaxLength(20)
             .IsUnicode(false);
 
+        builder.Property(x => x.IdentifierCode)
+            .IsRequired(false)
+            .HasMaxLength(30)
+            .IsUnicode(false);
+
         builder.Property(x => x.Name)
             .IsRequired()
             .HasMaxLength(500);
@@ -121,6 +126,11 @@ public class CraftVillageConfiguration : IEntityTypeConfiguration<CraftVillage>
         builder.HasIndex(x => x.VillageCode)
             .IsUnique()
             .HasDatabaseName("UQ_Dim_CraftVillages_Code");
+
+        builder.HasIndex(x => x.IdentifierCode)
+            .IsUnique()
+            .HasFilter("[IdentifierCode] IS NOT NULL")
+            .HasDatabaseName("UX_Dim_CraftVillages_IdentifierCode");
 
         builder.HasIndex(x => new { x.Latitude, x.Longitude })
             .HasDatabaseName("IX_Village_Geo");

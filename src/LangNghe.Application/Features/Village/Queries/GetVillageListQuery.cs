@@ -46,7 +46,8 @@ public class GetVillageListQueryHandler : IRequestHandler<GetVillageListQuery, P
                 v.Status,
                 v.IsPublished,
                 v.RecognitionDate,
-                v.UpdatedAt
+                v.UpdatedAt,
+                v.IdentifierCode
             ))
             .ToListAsync(cancellationToken);
 

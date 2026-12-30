@@ -7,6 +7,7 @@
 export interface VillageListDto {
   id: number
   villageCode: string
+  identifierCode?: string | null
   name: string
   imageUrl?: string | null
   provinceName: string | null
@@ -22,6 +23,7 @@ export interface VillageListDto {
 export interface VillageDetailDto {
   id: number
   villageCode: string
+  identifierCode?: string | null
   name: string
   regionId: number
   provinceName: string | null
@@ -50,6 +52,7 @@ export interface VillageDetailDto {
 export interface VillageGeoDto {
   id: number
   villageCode: string
+  identifierCode?: string | null
   name: string
   imageUrl?: string | null
   latitude: number

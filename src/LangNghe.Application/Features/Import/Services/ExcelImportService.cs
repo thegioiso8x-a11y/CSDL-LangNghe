@@ -11,6 +11,7 @@ using ClosedXML.Excel;
 using LangNghe.Application.Features.Import.Constants;
 using LangNghe.Application.Features.Import.Dtos;
 using LangNghe.Application.Features.Import.Interfaces;
+using LangNghe.Application.Features.Village.Interfaces;
 using LangNghe.Domain.Entities;
 using LangNghe.Domain.Exceptions;
 using LangNghe.Domain.Interfaces;
@@ -28,6 +29,7 @@ public class ExcelImportService : IExcelImportService
     private readonly ILangNgheDbContext _context;
     private readonly ICurrentUserService _currentUserService;
     private readonly IVillageOwnershipService _villageOwnershipService;
+    private readonly IVillageIdentifierGenerator _identifierCodeService;
     private readonly ILogger<ExcelImportService> _logger;
 
     public ExcelImportService(
@@ -35,12 +37,14 @@ public class ExcelImportService : IExcelImportService
         ILangNgheDbContext context,
         ICurrentUserService currentUserService,
         IVillageOwnershipService villageOwnershipService,
+        IVillageIdentifierGenerator identifierCodeService,
         ILogger<ExcelImportService> logger)
     {
         _templateService = templateService;
         _context = context;
         _currentUserService = currentUserService;
         _villageOwnershipService = villageOwnershipService;
+        _identifierCodeService = identifierCodeService;
         _logger = logger;
     }
 
@@ -680,12 +684,24 @@ public class ExcelImportService : IExcelImportService
             
             if (existing != null)
             {
+                var oldRegionId = existing.RegionId;
+                var oldIndustryGroupId = existing.IndustryGroupId;
+
                 foreach (var kvp in rowData)
                 {
                     if (importMode == "MERGE" && kvp.Value == null) continue;
                     UpdateVillageProperty(existing, kvp.Key, kvp.Value);
                 }
-                
+
+                if (oldRegionId != existing.RegionId || oldIndustryGroupId != existing.IndustryGroupId)
+                {
+                    existing.IdentifierCode = await _identifierCodeService.GenerateAsync(
+                        existing.RegionId,
+                        existing.IndustryGroupId,
+                        existing.Id,
+                        ct);
+                }
+
                 stag.PersistedEntityId = existing.Id;
             }
             else
@@ -701,6 +717,12 @@ public class ExcelImportService : IExcelImportService
                 
                 if (string.IsNullOrEmpty(newVillage.Name))
                     newVillage.Name = "N/A";
+
+                newVillage.IdentifierCode = await _identifierCodeService.GenerateAsync(
+                    newVillage.RegionId,
+                    newVillage.IndustryGroupId,
+                    null,
+                    ct);
 
                 _context.CraftVillages.Add(newVillage);
                 trackedVillages[vCode] = newVillage; 

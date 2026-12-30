@@ -1,6 +1,7 @@
 using ClosedXML.Excel;
 using FluentAssertions;
 using LangNghe.Application.Features.Import.Services;
+using LangNghe.Application.Features.Village.Services;
 using LangNghe.Domain.Entities;
 using LangNghe.Domain.Exceptions;
 using LangNghe.Tests.TestSupport;
@@ -73,6 +74,7 @@ public class MonthlyImportTests
             db,
             user,
             ownership,
+            new VillageIdentifierGenerator(db),
             NullLogger<ExcelImportService>.Instance);
         return (templateService, importService, user, ownership);
     }
@@ -222,6 +224,7 @@ public class MonthlyImportTests
             db,
             user,
             new LangNghe.Infrastructure.Services.VillageOwnershipService(user, db),
+            new VillageIdentifierGenerator(db),
             NullLogger<ExcelImportService>.Instance);
 
         var result = await ImportAsync(templateService, importService, MonthlyRow(villageCode: "019901"));

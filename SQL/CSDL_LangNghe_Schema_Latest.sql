@@ -134,6 +134,7 @@ BEGIN
 CREATE TABLE [dbo].[Dim_CraftVillages] (
     [Id] int IDENTITY(1,1) NOT NULL,
     [VillageCode] varchar(20) NOT NULL,
+    [IdentifierCode] varchar(30) NULL,
     [Name] nvarchar(500) NOT NULL,
     [RegionId] int NOT NULL,
     [Address] nvarchar(500) NULL,
@@ -1417,6 +1418,12 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Artisans_Village' AND
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Villages_Region' AND object_id = OBJECT_ID(N'[dbo].[Dim_CraftVillages]'))
     CREATE NONCLUSTERED INDEX [IX_Villages_Region] ON [dbo].[Dim_CraftVillages] ([RegionId], [Status]) INCLUDE ([VillageCode], [Name], [VillageTypeId], [IndustryGroupId]);
+GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_Dim_CraftVillages_IdentifierCode' AND object_id = OBJECT_ID(N'[dbo].[Dim_CraftVillages]'))
+    CREATE UNIQUE NONCLUSTERED INDEX [UX_Dim_CraftVillages_IdentifierCode] ON [dbo].[Dim_CraftVillages] ([IdentifierCode]) WHERE [IdentifierCode] IS NOT NULL;
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Villages_Type' AND object_id = OBJECT_ID(N'[dbo].[Dim_CraftVillages]'))
     CREATE NONCLUSTERED INDEX [IX_Villages_Type] ON [dbo].[Dim_CraftVillages] ([VillageTypeId], [Status]) INCLUDE ([Name], [RegionId]);

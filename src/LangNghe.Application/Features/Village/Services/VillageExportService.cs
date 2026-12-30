@@ -160,6 +160,7 @@ public class VillageExportService : IVillageExportService
             .Select(v => new
             {
                 VillageCode = v.VillageCode,
+                IdentifierCode = v.IdentifierCode,
                 ProvinceName = v.Region != null && v.Region.Parent != null ? v.Region.Parent.Name : null,
                 VillageName = v.Name,
                 CommuneName = v.Region != null ? v.Region.Name : null,
@@ -175,7 +176,7 @@ public class VillageExportService : IVillageExportService
         var ws = workbook.Worksheets.Add("TH-LN-LNTT");
 
         ws.Cell(1, 1).Value = "BÁO CÁO CHI TIẾT DANH SÁCH LÀNG NGHỀ";
-        ws.Range(1, 1, 1, 9).Merge();
+        ws.Range(1, 1, 1, 10).Merge();
         ws.Cell(1, 1).Style.Font.Bold = true;
         ws.Cell(1, 1).Style.Font.FontSize = 14;
         ws.Cell(1, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
@@ -190,11 +191,13 @@ public class VillageExportService : IVillageExportService
         ws.Cell(headerRow, 7).Value = "Loại hình (LN/LNTT)";
         ws.Cell(headerRow, 8).Value = "Nhóm ngành nghề";
         ws.Cell(headerRow, 9).Value = "Năm công nhận";
-        StyleHeader(ws, headerRow, 9);
+        ws.Cell(headerRow, 10).Value = "Mã định danh";
+        StyleHeader(ws, headerRow, 10);
 
         // Giữ cột mã dạng Text để không mất số 0 ở đầu.
         ws.Column(2).Style.NumberFormat.Format = "@";
         ws.Column(6).Style.NumberFormat.Format = "@";
+        ws.Column(10).Style.NumberFormat.Format = "@";
 
         int rowIdx = headerRow + 1;
         int stt = 1;
@@ -213,6 +216,7 @@ public class VillageExportService : IVillageExportService
                 ws.Cell(rowIdx, 9).Value = r.RecognitionDate.Value.Year;
             else
                 ws.Cell(rowIdx, 9).Value = "-";
+            ws.Cell(rowIdx, 10).Value = r.IdentifierCode ?? "-";
             rowIdx++;
         }
 

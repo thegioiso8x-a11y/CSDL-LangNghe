@@ -2,6 +2,7 @@ using ClosedXML.Excel;
 using FluentAssertions;
 using LangNghe.Application.Features.Import.Constants;
 using LangNghe.Application.Features.Import.Services;
+using LangNghe.Application.Features.Village.Services;
 using LangNghe.Domain.Entities;
 using LangNghe.Domain.Exceptions;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -81,6 +82,7 @@ public class ExcelImportServiceTests
             db,
             user,
             new SpyVillageOwnershipService(),
+            new VillageIdentifierGenerator(db),
             NullLogger<ExcelImportService>.Instance);
         return (templateService, importService, user);
     }

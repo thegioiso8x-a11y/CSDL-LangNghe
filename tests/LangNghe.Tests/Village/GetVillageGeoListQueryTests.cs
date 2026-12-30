@@ -25,6 +25,7 @@ public class GetVillageGeoListQueryTests
 
         village1.Latitude = 21.0000000m;
         village1.Longitude = 105.7000000m;
+        village1.IdentifierCode = "01-01111-4-001";
         village1.VillageTypeId = 1;
         village1.IndustryGroupId = 1;
         village1.ClassificationId = 1;
@@ -119,6 +120,7 @@ public class GetVillageGeoListQueryTests
         village1.CommuneId.Should().Be(TestData.Commune1Id);
         village1.ProvinceName.Should().Be("Tỉnh Một");
         village1.CommuneName.Should().Be("Xã Một");
+        village1.IdentifierCode.Should().Be("01-01111-4-001");
     }
 
     public static IEnumerable<object?[]> RegionFilterCases()
@@ -273,11 +275,16 @@ public class GetVillageGeoListQueryTests
         var byCode = await handler.Handle(
             new GetVillageGeoListQuery(new VillageFilterDto { Keyword = "019903" }),
             CancellationToken.None);
+        var byIdentifier = await handler.Handle(
+            new GetVillageGeoListQuery(new VillageFilterDto { Keyword = "01111-4-001" }),
+            CancellationToken.None);
 
         byName.Data!.TotalCount.Should().Be(1);
         byName.Data.Items.Should().ContainSingle(i => i.Id == TestData.Village1Id);
         byCode.Data!.TotalCount.Should().Be(1);
         byCode.Data.Items.Should().ContainSingle(i => i.Id == ProvinceVillageId);
+        byIdentifier.Data!.TotalCount.Should().Be(1);
+        byIdentifier.Data.Items.Should().ContainSingle(i => i.Id == TestData.Village1Id);
     }
 
     [Fact]

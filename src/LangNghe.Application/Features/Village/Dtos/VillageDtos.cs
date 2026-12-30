@@ -16,7 +16,8 @@ public record VillageListDto(
     byte Status,
     bool IsPublished,
     DateTime? RecognitionDate,
-    DateTime? UpdatedAt
+    DateTime? UpdatedAt,
+    string? IdentifierCode = null
 );
 
 public record VillageDetailDto(
@@ -46,7 +47,8 @@ public record VillageDetailDto(
     DateTime? PublishedAt,
     string RowVersion,
     DateTime CreatedAt,
-    DateTime? UpdatedAt
+    DateTime? UpdatedAt,
+    string? IdentifierCode = null
 );
 
 public record VillageGeoDto(
@@ -62,7 +64,8 @@ public record VillageGeoDto(
     int? CommuneId,
     string? VillageTypeName,
     string? ClassificationName,
-    bool IsPublished
+    bool IsPublished,
+    string? IdentifierCode = null
 );
 
 public record VillageGeoListDto(

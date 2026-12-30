@@ -1,6 +1,7 @@
 using FluentAssertions;
 using LangNghe.Application.Features.Village.Commands;
 using LangNghe.Application.Features.Village.Dtos;
+using LangNghe.Application.Features.Village.Services;
 using LangNghe.Domain.Entities;
 using LangNghe.Domain.Exceptions;
 using LangNghe.Tests.TestSupport;
@@ -39,7 +40,7 @@ public class VillageCommandTests
         using var db = TestDb.Create();
         TestData.SeedData(db);
         var ownership = new SpyVillageOwnershipService();
-        var handler = new UpdateVillageCommandHandler(db, new FakeCurrentUserService(), ownership);
+        var handler = new UpdateVillageCommandHandler(db, new FakeCurrentUserService(), ownership, new VillageIdentifierGenerator(db));
 
         var result = await handler.Handle(new UpdateVillageCommand(TestData.Village1Id, BuildDto()), CancellationToken.None);
 
@@ -54,7 +55,7 @@ public class VillageCommandTests
         using var db = TestDb.Create();
         TestData.SeedData(db);
         var ownership = new SpyVillageOwnershipService();
-        var handler = new UpdateVillageCommandHandler(db, new FakeCurrentUserService(), ownership);
+        var handler = new UpdateVillageCommandHandler(db, new FakeCurrentUserService(), ownership, new VillageIdentifierGenerator(db));
 
         var act = () => handler.Handle(
             new UpdateVillageCommand(TestData.Village1Id, BuildDto(rowVersion: "Ag==")),
@@ -70,7 +71,7 @@ public class VillageCommandTests
         using var db = TestDb.Create();
         TestData.SeedData(db);
         var ownership = new SpyVillageOwnershipService();
-        var handler = new UpdateVillageCommandHandler(db, new FakeCurrentUserService(), ownership);
+        var handler = new UpdateVillageCommandHandler(db, new FakeCurrentUserService(), ownership, new VillageIdentifierGenerator(db));
 
         await handler.Handle(
             new UpdateVillageCommand(TestData.Village1Id, BuildDto(regionId: TestData.Commune2Id)),
@@ -86,7 +87,7 @@ public class VillageCommandTests
         using var db = TestDb.Create();
         TestData.SeedData(db);
         var ownership = new SpyVillageOwnershipService();
-        var handler = new UpdateVillageCommandHandler(db, new FakeCurrentUserService(), ownership);
+        var handler = new UpdateVillageCommandHandler(db, new FakeCurrentUserService(), ownership, new VillageIdentifierGenerator(db));
 
         await handler.Handle(
             new UpdateVillageCommand(TestData.Village1Id, BuildDto(villageCode: "019999")),
@@ -101,7 +102,7 @@ public class VillageCommandTests
         using var db = TestDb.Create();
         TestData.SeedData(db);
         var ownership = new SpyVillageOwnershipService { DenyCreate = true };
-        var handler = new UpdateVillageCommandHandler(db, new FakeCurrentUserService(), ownership);
+        var handler = new UpdateVillageCommandHandler(db, new FakeCurrentUserService(), ownership, new VillageIdentifierGenerator(db));
 
         var act = () => handler.Handle(
             new UpdateVillageCommand(TestData.Village1Id, BuildDto(regionId: TestData.Commune2Id)),
@@ -116,7 +117,7 @@ public class VillageCommandTests
     {
         using var db = TestDb.Create();
         TestData.SeedData(db);
-        var handler = new UpdateVillageCommandHandler(db, new FakeCurrentUserService(), new SpyVillageOwnershipService());
+        var handler = new UpdateVillageCommandHandler(db, new FakeCurrentUserService(), new SpyVillageOwnershipService(), new VillageIdentifierGenerator(db));
 
         var act = () => handler.Handle(
             new UpdateVillageCommand(TestData.Village1Id, BuildDto(villageCode: "019902")),
@@ -186,7 +187,7 @@ public class VillageCommandTests
         using var db = TestDb.Create();
         TestData.SeedData(db);
         var handler = new UpdateVillageCommandHandler(
-            db, new FakeCurrentUserService(), new SpyVillageOwnershipService());
+            db, new FakeCurrentUserService(), new SpyVillageOwnershipService(), new VillageIdentifierGenerator(db));
 
         var act = () => handler.Handle(
             new UpdateVillageCommand(TestData.Village1Id, BuildDto(rowVersion: string.Empty)),
@@ -203,7 +204,7 @@ public class VillageCommandTests
         TestData.SeedData(db);
         var user = new FakeCurrentUserService { DataScope = 3, RegionId = TestData.Commune2Id };
         var handler = new UpdateVillageCommandHandler(
-            db, user, new LangNghe.Infrastructure.Services.VillageOwnershipService(user, db));
+            db, user, new LangNghe.Infrastructure.Services.VillageOwnershipService(user, db), new VillageIdentifierGenerator(db));
 
         var act = () => handler.Handle(
             new UpdateVillageCommand(TestData.Village1Id, BuildDto()),

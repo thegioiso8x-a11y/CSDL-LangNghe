@@ -1,4 +1,6 @@
 using LangNghe.Application.Features.Village.Dtos;
+using LangNghe.Application.Features.Village.Interfaces;
+using LangNghe.Application.Features.Village.Services;
 using LangNghe.Domain.Entities;
 using LangNghe.Domain.Exceptions;
 using LangNghe.Domain.Interfaces;
@@ -15,12 +17,18 @@ public class CreateVillageCommandHandler : IRequestHandler<CreateVillageCommand,
     private readonly ILangNgheDbContext _context;
     private readonly IVillageOwnershipService _ownershipService;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IVillageIdentifierGenerator _identifierCodeService;
 
-    public CreateVillageCommandHandler(ILangNgheDbContext context, IVillageOwnershipService ownershipService, ICurrentUserService currentUserService)
+    public CreateVillageCommandHandler(
+        ILangNgheDbContext context,
+        IVillageOwnershipService ownershipService,
+        ICurrentUserService currentUserService,
+        IVillageIdentifierGenerator identifierCodeService)
     {
         _context = context;
         _ownershipService = ownershipService;
         _currentUserService = currentUserService;
+        _identifierCodeService = identifierCodeService;
     }
 
     public async Task<int> Handle(CreateVillageCommand request, CancellationToken cancellationToken)
@@ -66,7 +74,21 @@ public class CreateVillageCommandHandler : IRequestHandler<CreateVillageCommand,
         };
 
         _context.CraftVillages.Add(entity);
-        await _context.SaveChangesAsync(cancellationToken);
+
+        const int maxAttempts = 3;
+        for (var attempt = 1; ; attempt++)
+        {
+            entity.IdentifierCode = await _identifierCodeService.GenerateAsync(dto.RegionId, dto.IndustryGroupId, null, cancellationToken);
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+                break;
+            }
+            catch (DbUpdateException ex) when (attempt < maxAttempts && VillageIdentifierGenerator.IsIdentifierCodeConflict(ex))
+            {
+                // Trùng IdentifierCode do request đồng thời → sinh lại STT kế tiếp.
+            }
+        }
 
         return entity.Id;
     }

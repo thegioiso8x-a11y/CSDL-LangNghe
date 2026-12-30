@@ -73,6 +73,7 @@ const cleanAddressText = (text?: string | null): string => {
 
 interface FormValues {
   villageCode: string
+  identifierCode?: string | null
   name: string
   imageUrl?: string | null
   provinceId: number
@@ -153,6 +154,7 @@ export const VillageForm: React.FC = () => {
 
       form.setFieldsValue({
         villageCode: v.villageCode,
+        identifierCode: v.identifierCode ?? null,
         name: v.name,
         imageUrl: v.imageUrl ?? null,
         latitude: v.latitude ?? undefined,
@@ -320,12 +322,15 @@ export const VillageForm: React.FC = () => {
 
   return (
     <Card>
+      <style>{`
+        .village-form .ant-form-item { margin-bottom: 12px; }
+      `}</style>
       <div
         style={{
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          marginBottom: 24,
+          marginBottom: 16,
         }}
       >
         <Space>
@@ -340,7 +345,9 @@ export const VillageForm: React.FC = () => {
 
       <Form
         form={form}
+        className="village-form"
         layout="vertical"
+        size="middle"
         onFinish={handleSubmit}
         initialValues={{
           needRestoration: false,
@@ -354,110 +361,46 @@ export const VillageForm: React.FC = () => {
           </Form.Item>
         )}
 
-        <Row gutter={24}>
-          {/* Cột 1: Thông tin định danh & Địa bàn */}
-          <Col xs={24} md={12}>
-            <Form.Item
-              name="villageCode"
-              label="Mã làng nghề"
-              rules={[
-                { required: true, message: 'Vui lòng nhập mã làng nghề' },
-                {
-                  pattern: /^\d{5,10}$/,
-                  message: 'Mã làng nghề phải có từ 5 đến 10 chữ số (Ví dụ: 01001)',
-                },
-              ]}
-            >
-              <Input
-                placeholder="Nhập từ 5 đến 10 chữ số (Ví dụ: 01001)"
-                maxLength={10}
-                disabled={isEdit}
-              />
-            </Form.Item>
+        <Card size="small" title="Thông tin chung" style={{ marginBottom: 12 }}>
+          <Row gutter={[16, 0]}>
+            <Col xs={24} lg={8}>
+              <Form.Item name="identifierCode" label="Mã định danh">
+                <Input
+                  readOnly
+                  placeholder={isEdit ? '' : 'Tự động sinh khi lưu'}
+                  style={{ fontFamily: 'monospace' }}
+                />
+              </Form.Item>
+            </Col>
 
-            <Form.Item
-              name="name"
-              label="Tên làng nghề"
-              rules={[
-                { required: true, message: 'Vui lòng nhập tên làng nghề' },
-                { max: 500, message: 'Tên không quá 500 ký tự' },
-              ]}
-            >
-              <Input placeholder="Ví dụ: Làng gốm Bát Tràng" />
-            </Form.Item>
+            <Col xs={24} lg={8}>
+              <Form.Item
+                name="villageCode"
+                label="Mã làng nghề"
+                rules={[
+                  { required: true, message: 'Vui lòng nhập mã làng nghề' },
+                  {
+                    pattern: /^\d{5,10}$/,
+                    message: 'Mã làng nghề phải có từ 5 đến 10 chữ số (Ví dụ: 01001)',
+                  },
+                ]}
+              >
+                <Input
+                  placeholder="Nhập từ 5 đến 10 chữ số (Ví dụ: 01001)"
+                  maxLength={10}
+                  disabled={isEdit}
+                />
+              </Form.Item>
+            </Col>
 
-            <Form.Item name="imageUrl" label="Ảnh làng nghề">
-              <ImageUpload category="villages" />
-            </Form.Item>
-
-            <Row gutter={16}>
-              <Col span={12}>
-                <Form.Item name="recognitionDecision" label="Số quyết định công nhận">
-                  <Input placeholder="Ví dụ: 1234/QĐ-UBND" maxLength={500} />
-                </Form.Item>
-              </Col>
-              <Col span={12}>
-                <Form.Item name="recognitionDate" label="Ngày công nhận">
-                  <DatePicker
-                    format="DD/MM/YYYY"
-                    placeholder="Chọn ngày"
-                    style={{ width: '100%' }}
-                  />
-                </Form.Item>
-              </Col>
-            </Row>
-          </Col>
-
-          {/* Cột 2: Phân loại & Thuộc tính */}
-          <Col xs={24} md={12}>
-            <Form.Item name="villageTypeId" label="Loại hình làng nghề">
-              <Select
-                placeholder="Chọn loại hình"
-                allowClear
-                options={(villageTypesData?.data?.items ?? []).map((vt) => ({
-                  label: `${vt.code} - ${vt.name}`,
-                  value: vt.id,
-                }))}
-              />
-            </Form.Item>
-
-            <Form.Item name="industryGroupId" label="Nhóm ngành nghề">
-              <Select
-                placeholder="Chọn nhóm ngành nghề"
-                allowClear
-                options={(industryGroupsData?.data?.items ?? []).map((ig) => ({
-                  label: `${ig.code} - ${ig.name}`,
-                  value: ig.id,
-                }))}
-              />
-            </Form.Item>
-
-            <Form.Item name="classificationId" label="Phân loại làng nghề">
-              <Select
-                placeholder="Chọn phân loại làng nghề"
-                allowClear
-                options={(classificationsData?.data?.items ?? []).map((c) => ({
-                  label: `${c.code} - ${c.name}`,
-                  value: c.id,
-                }))}
-              />
-            </Form.Item>
-
-            <Form.Item
-              name="needRestoration"
-              label="Cần bảo tồn / khôi phục"
-              valuePropName="checked"
-            >
-              <Switch checkedChildren="Có" unCheckedChildren="Không" />
-            </Form.Item>
-
-            {isEdit && (
+            <Col xs={24} lg={8}>
               <Form.Item
                 name="status"
                 label="Trạng thái hoạt động"
                 rules={[{ required: true, message: 'Vui lòng chọn trạng thái' }]}
               >
                 <Select
+                  disabled={!isEdit}
                   options={[
                     { label: 'Chưa công bố / Bản nháp (0)', value: 0 },
                     { label: 'Đang hoạt động / Đã công bố (1)', value: 1 },
@@ -465,98 +408,184 @@ export const VillageForm: React.FC = () => {
                   ]}
                 />
               </Form.Item>
-            )}
-          </Col>
-        </Row>
+            </Col>
 
-        <Row gutter={24}>
-          <Col span={12}>
-            <Form.Item
-              name="provinceId"
-              label="Tỉnh / Thành phố"
-              rules={[{ required: true, message: 'Vui lòng chọn Tỉnh/Thành phố' }]}
-            >
-              <Select
-                placeholder="Chọn Tỉnh / TP"
-                loading={isLoadingTree}
-                showSearch
-                filterOption={(input, option) =>
-                  (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
-                }
-                onChange={handleProvinceChange}
-                options={provinceList.map((p) => ({
-                  label: `${p.regionCode} - ${p.name}`,
-                  value: p.id,
-                }))}
-              />
-            </Form.Item>
-          </Col>
-          <Col span={12}>
-            <Form.Item
-              name="regionId"
-              label="Xã / Phường / Thị trấn"
-              rules={[{ required: true, message: 'Vui lòng chọn Xã/Phường' }]}
-            >
-              <Select
-                placeholder="Chọn Xã / Phường"
-                disabled={!selectedProvinceId}
-                showSearch
-                filterOption={(input, option) =>
-                  (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
-                }
-                options={communeOptions}
-              />
-            </Form.Item>
-          </Col>
-        </Row>
-
-        <Row gutter={24} align="bottom">
-          <Col span={GIS_MAP_ENABLED ? 18 : 24}>
-            <Form.Item label="Địa chỉ cụ thể">
-              <Form.Item name="address" noStyle>
-                <Input placeholder="Ví dụ: Thôn 1, xã Bát Tràng" maxLength={500} />
-              </Form.Item>
-            </Form.Item>
-          </Col>
-          {GIS_MAP_ENABLED && (
-            <Col span={6}>
-              <Form.Item label=" ">
-                <Button
-                  block
-                  loading={geocodeMutation.isPending}
-                  onClick={handleGeocodeAddress}
-                >
-                  Tìm tọa độ tự động
-                </Button>
+            <Col xs={24} lg={16}>
+              <Form.Item
+                name="name"
+                label="Tên làng nghề"
+                rules={[
+                  { required: true, message: 'Vui lòng nhập tên làng nghề' },
+                  { max: 500, message: 'Tên không quá 500 ký tự' },
+                ]}
+              >
+                <Input placeholder="Ví dụ: Làng gốm Bát Tràng" />
               </Form.Item>
             </Col>
-          )}
-        </Row>
 
-        <Row gutter={24}>
-          <Col span={12}>
-            <Form.Item name="latitude" label="Vĩ độ">
-              <InputNumber
-                min={-90}
-                max={90}
-                precision={6}
-                placeholder="Ví dụ: 21.007730"
-                style={{ width: '100%' }}
-              />
-            </Form.Item>
-          </Col>
-          <Col span={12}>
-            <Form.Item name="longitude" label="Kinh độ">
-              <InputNumber
-                min={-180}
-                max={180}
-                precision={6}
-                placeholder="Ví dụ: 105.911537"
-                style={{ width: '100%' }}
-              />
-            </Form.Item>
-          </Col>
-        </Row>
+            <Col xs={24} lg={8}>
+              <Form.Item
+                name="needRestoration"
+                label="Cần bảo tồn / khôi phục"
+                valuePropName="checked"
+              >
+                <Switch checkedChildren="Có" unCheckedChildren="Không" />
+              </Form.Item>
+            </Col>
+
+            <Col xs={24} lg={8}>
+              <Form.Item name="villageTypeId" label="Loại hình">
+                <Select
+                  placeholder="Chọn loại hình"
+                  allowClear
+                  options={(villageTypesData?.data?.items ?? []).map((vt) => ({
+                    label: `${vt.code} - ${vt.name}`,
+                    value: vt.id,
+                  }))}
+                />
+              </Form.Item>
+            </Col>
+
+            <Col xs={24} lg={8}>
+              <Form.Item name="industryGroupId" label="Nhóm ngành">
+                <Select
+                  placeholder="Chọn nhóm ngành nghề"
+                  allowClear
+                  options={(industryGroupsData?.data?.items ?? []).map((ig) => ({
+                    label: `${ig.code} - ${ig.name}`,
+                    value: ig.id,
+                  }))}
+                />
+              </Form.Item>
+            </Col>
+
+            <Col xs={24} lg={8}>
+              <Form.Item name="classificationId" label="Phân loại">
+                <Select
+                  placeholder="Chọn phân loại làng nghề"
+                  allowClear
+                  options={(classificationsData?.data?.items ?? []).map((c) => ({
+                    label: `${c.code} - ${c.name}`,
+                    value: c.id,
+                  }))}
+                />
+              </Form.Item>
+            </Col>
+
+            <Col xs={24} lg={8}>
+              <Form.Item name="recognitionDecision" label="Số QĐ công nhận">
+                <Input placeholder="Ví dụ: 1234/QĐ-UBND" maxLength={500} />
+              </Form.Item>
+            </Col>
+
+            <Col xs={24} lg={8}>
+              <Form.Item name="recognitionDate" label="Ngày công nhận">
+                <DatePicker
+                  format="DD/MM/YYYY"
+                  placeholder="Chọn ngày"
+                  style={{ width: '100%' }}
+                />
+              </Form.Item>
+            </Col>
+
+            <Col xs={24} lg={8}>
+              <Form.Item name="imageUrl" label="Ảnh làng nghề">
+                <ImageUpload category="villages" compact />
+              </Form.Item>
+            </Col>
+          </Row>
+        </Card>
+
+        <Card size="small" title="Địa bàn & Tọa độ" style={{ marginBottom: 12 }}>
+          <Row gutter={[16, 0]}>
+            <Col xs={24} lg={8}>
+              <Form.Item
+                name="provinceId"
+                label="Tỉnh / Thành phố"
+                rules={[{ required: true, message: 'Vui lòng chọn Tỉnh/Thành phố' }]}
+              >
+                <Select
+                  placeholder="Chọn Tỉnh / TP"
+                  loading={isLoadingTree}
+                  showSearch
+                  filterOption={(input, option) =>
+                    (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
+                  }
+                  onChange={handleProvinceChange}
+                  options={provinceList.map((p) => ({
+                    label: `${p.regionCode} - ${p.name}`,
+                    value: p.id,
+                  }))}
+                />
+              </Form.Item>
+            </Col>
+
+            <Col xs={24} lg={8}>
+              <Form.Item
+                name="regionId"
+                label="Xã / Phường / Thị trấn"
+                rules={[{ required: true, message: 'Vui lòng chọn Xã/Phường' }]}
+              >
+                <Select
+                  placeholder="Chọn Xã / Phường"
+                  disabled={!selectedProvinceId}
+                  showSearch
+                  filterOption={(input, option) =>
+                    (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
+                  }
+                  options={communeOptions}
+                />
+              </Form.Item>
+            </Col>
+
+            <Col xs={24} lg={4}>
+              <Form.Item name="latitude" label="Vĩ độ">
+                <InputNumber
+                  min={-90}
+                  max={90}
+                  precision={6}
+                  placeholder="Vĩ độ"
+                  style={{ width: '100%' }}
+                />
+              </Form.Item>
+            </Col>
+
+            <Col xs={24} lg={4}>
+              <Form.Item name="longitude" label="Kinh độ">
+                <InputNumber
+                  min={-180}
+                  max={180}
+                  precision={6}
+                  placeholder="Kinh độ"
+                  style={{ width: '100%' }}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Row gutter={[16, 0]}>
+            <Col xs={24} lg={GIS_MAP_ENABLED ? 18 : 24}>
+              <Form.Item label="Địa chỉ cụ thể">
+                <Form.Item name="address" noStyle>
+                  <Input placeholder="Ví dụ: Thôn 1, xã Bát Tràng" maxLength={500} />
+                </Form.Item>
+              </Form.Item>
+            </Col>
+            {GIS_MAP_ENABLED && (
+              <Col xs={24} lg={6}>
+                <Form.Item label=" ">
+                  <Button
+                    block
+                    loading={geocodeMutation.isPending}
+                    onClick={handleGeocodeAddress}
+                  >
+                    Tìm tọa độ tự động
+                  </Button>
+                </Form.Item>
+              </Col>
+            )}
+          </Row>
+        </Card>
 
         {GIS_MAP_ENABLED && (
           <Row>
@@ -572,7 +601,7 @@ export const VillageForm: React.FC = () => {
           </Row>
         )}
 
-        <div style={{ marginTop: 24, display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
+        <div style={{ marginTop: 16, display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
           <Button onClick={() => navigate('/villages')}>Hủy</Button>
           <Button
             type="primary"

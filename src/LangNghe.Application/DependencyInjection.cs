@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IVillageExportService, VillageExportService>();
         services.AddScoped<IVillageImportService, VillageImportService>();
+        services.AddScoped<IVillageIdentifierGenerator, VillageIdentifierGenerator>();
         services.AddScoped<IRegionImportService, RegionImportService>();
 
         return services;

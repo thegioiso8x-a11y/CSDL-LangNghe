@@ -28,7 +28,9 @@ public static class QueryableExtensions
         if (!string.IsNullOrWhiteSpace(filter.Keyword))
         {
             var keyword = filter.Keyword.Trim();
-            query = query.Where(v => v.Name.Contains(keyword) || v.VillageCode.Contains(keyword));
+            query = query.Where(v => v.Name.Contains(keyword)
+                || v.VillageCode.Contains(keyword)
+                || (v.IdentifierCode != null && v.IdentifierCode.Contains(keyword)));
         }
 
         if (filter.ProvinceId.HasValue)

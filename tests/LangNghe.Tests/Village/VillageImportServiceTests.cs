@@ -27,7 +27,7 @@ public class VillageImportServiceTests
     }
 
     private static VillageImportService CreateService(LangNgheDbContext db, FakeCurrentUserService? user = null)
-        => new(db, user ?? new FakeCurrentUserService { DataScope = 1 }, new SpyVillageOwnershipService());
+        => new(db, user ?? new FakeCurrentUserService { DataScope = 1 }, new SpyVillageOwnershipService(), new VillageIdentifierGenerator(db));
 
     private static string?[] Row(
         string villageCode,

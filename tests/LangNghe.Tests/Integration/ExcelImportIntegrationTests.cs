@@ -4,6 +4,7 @@ using FluentAssertions;
 using LangNghe.Application.Features.Aggregation.Services;
 using LangNghe.Application.Features.Import.Constants;
 using LangNghe.Application.Features.Import.Services;
+using LangNghe.Application.Features.Village.Services;
 using LangNghe.Domain.Entities;
 using LangNghe.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
@@ -109,6 +110,7 @@ public class ExcelImportIntegrationTests : SqlServerIntegrationTestBase
             Db,
             Actor,
             new VillageOwnershipService(Actor, Db),
+            new VillageIdentifierGenerator(Db),
             NullLogger<ExcelImportService>.Instance);
 
     private static Dictionary<string, string?> V1Row(Catalog catalog, string villageCode, string? classificationCode = null)

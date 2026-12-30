@@ -52,7 +52,8 @@ public class GetVillageByCodeQueryHandler : IRequestHandler<GetVillageByCodeQuer
                 v.PublishedAt,
                 v.RowVersion != null ? Convert.ToBase64String(v.RowVersion) : string.Empty,
                 v.CreatedAt,
-                v.UpdatedAt
+                v.UpdatedAt,
+                v.IdentifierCode
             ))
             .FirstOrDefaultAsync(cancellationToken);
 

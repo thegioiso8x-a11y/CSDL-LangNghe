@@ -1,6 +1,7 @@
 using FluentAssertions;
 using LangNghe.Application.Features.Import.Commands;
 using LangNghe.Application.Features.Import.Services;
+using LangNghe.Application.Features.Village.Services;
 using LangNghe.Domain.Entities;
 using LangNghe.Domain.Exceptions;
 using LangNghe.Tests.TestSupport;
@@ -41,6 +42,7 @@ public class ImportBatchAccessTests
             db,
             user,
             new SpyVillageOwnershipService(),
+            new VillageIdentifierGenerator(db),
             NullLogger<ExcelImportService>.Instance);
 
     [Fact]

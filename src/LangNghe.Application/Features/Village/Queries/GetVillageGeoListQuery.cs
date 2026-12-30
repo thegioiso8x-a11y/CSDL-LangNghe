@@ -58,7 +58,8 @@ public class GetVillageGeoListQueryHandler
                 v.RegionId,
                 v.VillageType != null ? v.VillageType.Name : null,
                 v.Classification != null ? v.Classification.Name : null,
-                v.IsPublished))
+                v.IsPublished,
+                v.IdentifierCode))
             .ToListAsync(cancellationToken);
 
         return ApiResponse<VillageGeoListDto>.Ok(new VillageGeoListDto(totalCount, items));
